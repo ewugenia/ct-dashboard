@@ -1,0 +1,2641 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EIT Asset-as-a-Service · 3-Stage Dashboard</title>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,600,700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+/* ── DESIGN TOKENS (matched to v13e palette) ──────────────────────────── */
+:root,[data-theme="light"]{
+  --color-bg:#f7f6f2;--color-surface:#f9f8f5;--color-surface-2:#fbfbf9;
+  --color-surface-offset:#f0ede8;--color-surface-dynamic:#e6e4df;
+  --color-divider:#dcd9d5;--color-border:#d4d1ca;
+  --color-text:#28251d;--color-text-muted:#7a7974;--color-text-faint:#bab9b4;
+  --color-primary:#01696f;--color-primary-hover:#0c4e54;
+  --color-primary-highlight:#cedcd8;
+  --color-success:#437a22;--color-success-highlight:#d4dfcc;
+  --color-warning:#964219;--color-warning-highlight:#ddcfc6;
+  --color-error:#a12c7b;--color-error-highlight:#e0ced7;
+  --color-orange:#da7101;--color-gold:#d19900;--color-blue:#006494;
+  --shadow-sm:0 1px 2px oklch(0.2 0.01 80/0.06);
+  --shadow-md:0 4px 12px oklch(0.2 0.01 80/0.08);
+  --radius-sm:0.375rem;--radius-md:0.5rem;--radius-lg:0.75rem;--radius-xl:1rem;
+  --radius-full:999px;
+  --font-body:'Satoshi',system-ui,sans-serif;
+  --text-xs:clamp(0.75rem,0.7rem + 0.25vw,0.875rem);
+  --text-sm:clamp(0.875rem,0.8rem + 0.35vw,1rem);
+  --text-base:clamp(1rem,0.95rem + 0.25vw,1.125rem);
+  --text-lg:clamp(1.125rem,1rem + 0.75vw,1.5rem);
+  --text-xl:clamp(1.5rem,1.2rem + 1.25vw,2.25rem);
+  --space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;
+  --space-5:1.25rem;--space-6:1.5rem;--space-8:2rem;--space-10:2.5rem;
+  --transition:180ms cubic-bezier(0.16,1,0.3,1);
+}
+[data-theme="dark"]{
+  --color-bg:#131211;--color-surface:#1a1917;--color-surface-2:#1f1e1c;
+  --color-surface-offset:#1d1c1a;--color-surface-dynamic:#2a2927;
+  --color-divider:#252422;--color-border:#353432;
+  --color-text:#cdccca;--color-text-muted:#797876;--color-text-faint:#5a5957;
+  --color-primary:#4f98a3;--color-primary-hover:#227f8b;
+  --color-primary-highlight:#1f3437;
+  --color-success:#6daa45;--color-success-highlight:#2a3a22;
+  --color-warning:#bb653b;--color-warning-highlight:#3d2a1e;
+  --color-error:#d163a7;--color-error-highlight:#3a1f30;
+  --color-orange:#fdab43;--color-gold:#e8af34;--color-blue:#5591c7;
+  --shadow-sm:0 1px 2px oklch(0 0 0/0.25);
+  --shadow-md:0 4px 12px oklch(0 0 0/0.35);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+body{min-height:100dvh;font-family:var(--font-body);font-size:var(--text-sm);
+  color:var(--color-text);background:var(--color-bg);display:flex;flex-direction:column}
+button{cursor:pointer;background:none;border:none;font:inherit;color:inherit}
+
+/* LAYOUT */
+.app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;min-height:100dvh}
+.topbar{grid-column:1/-1;display:flex;align-items:center;gap:var(--space-4);
+  padding:var(--space-3) var(--space-6);background:var(--color-surface);
+  border-bottom:1px solid var(--color-border);position:sticky;top:0;z-index:50}
+.sidebar{background:var(--color-surface);border-right:1px solid var(--color-border);
+  padding:var(--space-4) 0;display:flex;flex-direction:column;gap:var(--space-1)}
+.main{padding:var(--space-6);overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-8)}
+
+.logo{display:flex;align-items:center;gap:var(--space-2);font-weight:700;font-size:var(--text-sm);letter-spacing:-0.01em}
+.logo svg{color:var(--color-primary)}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:var(--space-3)}
+.badge-live{display:flex;align-items:center;gap:var(--space-1);font-size:var(--text-xs);color:var(--color-success);font-weight:500}
+.badge-live::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--color-success);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.theme-toggle{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-md);color:var(--color-text-muted);transition:all var(--transition)}
+.theme-toggle:hover{background:var(--color-surface-offset);color:var(--color-text)}
+.page-title{font-size:var(--text-base);font-weight:600;color:var(--color-text)}
+.page-sub{font-size:var(--text-xs);color:var(--color-text-muted)}
+
+/* SIDEBAR */
+.nav-section{padding:var(--space-3) var(--space-4) var(--space-1);font-size:var(--text-xs);font-weight:600;color:var(--color-text-faint);text-transform:uppercase;letter-spacing:.06em}
+.nav-item{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4);font-size:var(--text-sm);color:var(--color-text-muted);cursor:pointer;transition:all var(--transition)}
+.nav-item:hover{background:var(--color-surface-offset);color:var(--color-text)}
+.nav-item.active{background:var(--color-primary-highlight);color:var(--color-primary);font-weight:500}
+.nav-item i{width:16px;height:16px;flex-shrink:0}
+.nav-sub{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-1) var(--space-4) var(--space-1) var(--space-8);font-size:var(--text-xs);color:var(--color-text-faint);cursor:pointer;transition:all var(--transition)}
+.nav-sub:hover{color:var(--color-text-muted)}
+.nav-sub.dot::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--color-text-faint)}
+.nav-sub.s1::before{background:var(--color-success)}
+.nav-sub.s2::before{background:var(--color-primary)}
+.nav-sub.s3::before{background:var(--color-orange)}
+
+/* SECTION HEAD */
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-4)}
+.section-title{font-size:var(--text-base);font-weight:600;color:var(--color-text)}
+.section-sub{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:2px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px var(--space-2);
+  border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:500;
+  background:var(--color-primary-highlight);color:var(--color-primary)}
+
+/* STAGE HEADER — distinctive band per stage */
+.stage{display:flex;flex-direction:column;gap:var(--space-4);scroll-margin-top:80px}
+.stage-head{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-5);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
+.stage-head::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px}
+.stage-head.s1::before{background:linear-gradient(180deg,var(--color-success),var(--color-success))}
+.stage-head.s2::before{background:linear-gradient(180deg,var(--color-primary),var(--color-blue))}
+.stage-head.s3::before{background:linear-gradient(180deg,var(--color-orange),var(--color-gold))}
+.stage-num{font-size:48px;font-weight:800;line-height:1;letter-spacing:-0.04em;font-variant-numeric:tabular-nums;width:60px;flex-shrink:0;text-align:center;font-family:'Satoshi',system-ui,sans-serif}
+.stage-head.s1 .stage-num{color:var(--color-success)}
+.stage-head.s2 .stage-num{color:var(--color-primary)}
+.stage-head.s3 .stage-num{color:var(--color-orange)}
+.stage-info{flex:1;display:flex;flex-direction:column;gap:2px}
+.stage-eyebrow{font-size:var(--text-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}
+.stage-head.s1 .stage-eyebrow{color:var(--color-success)}
+.stage-head.s2 .stage-eyebrow{color:var(--color-primary)}
+.stage-head.s3 .stage-eyebrow{color:var(--color-orange)}
+.stage-title{font-size:var(--text-lg);font-weight:700;color:var(--color-text);letter-spacing:-0.01em}
+.stage-tagline{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:4px;max-width:560px}
+.stage-iso{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.stage-iso-label{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-faint)}
+.stage-iso-codes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.stage-iso-codes span{font-size:var(--text-xs);font-family:monospace;font-weight:600;color:var(--color-primary);padding:2px 8px;background:var(--color-primary-highlight);border-radius:var(--radius-full)}
+
+/* HERO PIPELINE — three-stage flow visual */
+.pipeline{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:stretch;gap:var(--space-3);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-5);box-shadow:var(--shadow-sm)}
+.pipe-step{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);border-radius:var(--radius-md);background:var(--color-surface-offset);transition:transform var(--transition);cursor:pointer}
+.pipe-step:hover{transform:translateY(-2px)}
+.pipe-step.s1{border-top:3px solid var(--color-success)}
+.pipe-step.s2{border-top:3px solid var(--color-primary)}
+.pipe-step.s3{border-top:3px solid var(--color-orange)}
+.pipe-num{font-size:var(--text-xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.pipe-step.s1 .pipe-num{color:var(--color-success)}
+.pipe-step.s2 .pipe-num{color:var(--color-primary)}
+.pipe-step.s3 .pipe-num{color:var(--color-orange)}
+.pipe-title{font-size:var(--text-sm);font-weight:600;color:var(--color-text);line-height:1.3}
+.pipe-desc{font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.5}
+.pipe-arrow{display:flex;align-items:center;justify-content:center;color:var(--color-text-faint)}
+.pipe-arrow svg{width:20px;height:20px}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--space-4)}
+.kpi-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-2);box-shadow:var(--shadow-sm);transition:box-shadow var(--transition)}
+.kpi-card:hover{box-shadow:var(--shadow-md)}
+.kpi-label{font-size:var(--text-xs);color:var(--color-text-muted);font-weight:500;display:flex;align-items:center;gap:var(--space-1)}
+.kpi-value{font-size:var(--text-xl);font-weight:700;font-variant-numeric:tabular-nums lining-nums;letter-spacing:-0.02em;color:var(--color-text)}
+.kpi-sub{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:-4px}
+.kpi-delta{font-size:var(--text-xs);font-weight:500;display:flex;align-items:center;gap:2px}
+.kpi-delta.up{color:var(--color-success)}
+.kpi-delta.down{color:var(--color-error)}
+.kpi-delta.good-down{color:var(--color-success)}
+.kpi-delta.bad-up{color:var(--color-error)}
+.kpi-delta.neutral{color:var(--color-text-muted)}
+.kpi-card.t-success{border-top:2px solid var(--color-success)}
+.kpi-card.t-primary{border-top:2px solid var(--color-primary)}
+.kpi-card.t-warning{border-top:2px solid var(--color-warning)}
+.kpi-card.t-gold{border-top:2px solid var(--color-gold)}
+.kpi-card.t-blue{border-top:2px solid var(--color-blue)}
+.kpi-card.t-orange{border-top:2px solid var(--color-orange)}
+.kpi-card.t-error{border-top:2px solid var(--color-error)}
+
+/* CHARTS */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
+.charts-grid.three{grid-template-columns:1fr 1fr 1fr}
+.chart-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-5);box-shadow:var(--shadow-sm)}
+.chart-card.full{grid-column:1/-1}
+.chart-wrap{position:relative;height:240px}
+.chart-wrap.tall{height:300px}
+.chart-wrap.short{height:180px}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse;font-size:var(--text-xs)}
+.data-table th{font-size:var(--text-xs);font-weight:600;color:var(--color-text-muted);text-align:left;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-border);white-space:nowrap}
+.data-table td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-divider);font-variant-numeric:tabular-nums;vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:var(--color-surface-offset)}
+.status-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:500;white-space:nowrap}
+.status-pill.active{background:var(--color-success-highlight);color:var(--color-success)}
+.status-pill.pending{background:var(--color-warning-highlight);color:var(--color-warning)}
+.status-pill.scheduled{background:var(--color-primary-highlight);color:var(--color-primary)}
+.status-pill.alert{background:var(--color-error-highlight);color:var(--color-error)}
+.status-pill.complete{background:var(--color-surface-dynamic);color:var(--color-text-muted)}
+.status-pill.green{background:var(--color-success-highlight);color:var(--color-success)}
+.status-pill.amber{background:var(--color-warning-highlight);color:var(--color-warning)}
+.status-pill.red{background:var(--color-error-highlight);color:var(--color-error)}
+
+.tag-chip{display:inline-block;padding:2px 8px;background:var(--color-surface-offset);border-radius:var(--radius-sm);font-size:11px;color:var(--color-text-muted);margin-right:4px;font-weight:500}
+
+/* MATCH CARDS */
+.match-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--space-4)}
+.match-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);box-shadow:var(--shadow-sm)}
+.match-header{display:flex;align-items:flex-start;justify-content:space-between}
+.match-title{font-size:var(--text-sm);font-weight:600;color:var(--color-text)}
+.match-sub{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:2px}
+.match-arrow{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-xs);color:var(--color-text-muted);padding:var(--space-2);background:var(--color-surface-offset);border-radius:var(--radius-md)}
+.match-arrow-icon{width:16px;height:16px;color:var(--color-primary)}
+.match-from,.match-to{font-size:var(--text-xs)}
+.match-from span,.match-to span{font-weight:600;color:var(--color-text)}
+.match-divider{display:flex;align-items:center;gap:var(--space-2)}
+.match-divider::before,.match-divider::after{content:'';flex:1;height:1px;background:var(--color-divider)}
+.match-divider span{font-size:var(--text-xs);color:var(--color-text-faint)}
+.match-footer{display:flex;align-items:center;justify-content:space-between}
+.match-iso{font-size:var(--text-xs);color:var(--color-text-faint)}
+.match-iso span{color:var(--color-primary);font-weight:500}
+
+/* ROUTING DISTRIBUTION VISUAL */
+.routing-bar{display:flex;border-radius:var(--radius-md);overflow:hidden;height:48px;border:1px solid var(--color-border)}
+.routing-seg{flex-grow:1;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:var(--text-xs);transition:flex var(--transition)}
+.routing-legend{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-3);margin-top:var(--space-3)}
+.routing-legend-item{display:flex;flex-direction:column;gap:2px;padding:var(--space-3);background:var(--color-surface-offset);border-radius:var(--radius-md)}
+.routing-legend-dot{width:10px;height:10px;border-radius:50%}
+.routing-legend-row{display:flex;align-items:center;gap:6px}
+.routing-legend-label{font-size:var(--text-xs);font-weight:600;color:var(--color-text)}
+.routing-legend-value{font-size:var(--text-lg);font-weight:700;color:var(--color-text);font-variant-numeric:tabular-nums}
+.routing-legend-sub{font-size:11px;color:var(--color-text-muted)}
+
+/* RUL ALERT BAND */
+.alert-band{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--color-error-highlight);border:1px solid var(--color-error);border-radius:var(--radius-md);font-size:var(--text-xs);color:var(--color-text)}
+.alert-band i{color:var(--color-error);flex-shrink:0}
+.alert-band strong{color:var(--color-error)}
+
+/* SCOPING / NOTE BANNER */
+.scoping-banner{display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--color-warning-highlight);border:1px solid var(--color-warning);border-radius:var(--radius-md);font-size:var(--text-xs);line-height:1.5;color:var(--color-text)}
+.scoping-banner i{color:var(--color-warning);flex-shrink:0;margin-top:2px}
+.scoping-banner strong{color:var(--color-warning)}
+
+/* TCO compare grid */
+.tco-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:var(--space-3)}
+.tco-card{background:var(--color-surface-offset);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);display:flex;flex-direction:column;gap:2px}
+.tco-card.recovery{background:var(--color-success-highlight);border-left:3px solid var(--color-success)}
+.tco-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-muted)}
+.tco-val{font-size:var(--text-lg);font-weight:700;color:var(--color-text);font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
+.tco-val.recovery{color:var(--color-success)}
+.tco-sub{font-size:11px;color:var(--color-text-muted)}
+
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .charts-grid,.charts-grid.three,.tco-grid,.routing-legend{grid-template-columns:1fr}
+  .pipeline{grid-template-columns:1fr}
+  .pipe-arrow{transform:rotate(90deg)}
+}
+.muted{color:var(--color-text-muted)}
+
+/* ── PAGE SWITCHER ─────────────────────────────────────────────── */
+.page{display:none}
+.page.active{display:flex;flex-direction:column;gap:var(--space-8)}
+
+/* ── FUNNEL (Lab Renovation pipeline) ─────────────────────────── */
+.funnel{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-4)}
+.funnel-row{display:flex;align-items:center;gap:var(--space-3)}
+.funnel-label{font-size:var(--text-xs);color:var(--color-text-muted);width:240px;flex-shrink:0}
+.funnel-bar-wrap{flex:1;background:var(--color-surface-offset);border-radius:var(--radius-sm);height:28px;overflow:hidden;position:relative}
+.funnel-bar{height:100%;border-radius:var(--radius-sm);display:flex;align-items:center;padding-left:var(--space-3);font-size:var(--text-xs);font-weight:600;color:#fff;white-space:nowrap;transition:width 1s cubic-bezier(0.16,1,0.3,1)}
+.funnel-count{font-size:var(--text-xs);font-weight:600;color:var(--color-text);width:50px;text-align:right;font-variant-numeric:tabular-nums}
+.funnel-arrow{font-size:10px;color:var(--color-text-faint);text-align:center;padding-left:240px}
+
+/* ── TIMELINE ─────────────────────────────────────────────────── */
+.timeline{display:flex;flex-direction:column;gap:var(--space-3)}
+.timeline-row{display:flex;gap:var(--space-3);align-items:flex-start}
+.timeline-dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex-shrink:0}
+.timeline-dot.upcoming{background:var(--color-warning)}
+.timeline-dot.active{background:var(--color-primary);box-shadow:0 0 0 3px var(--color-primary-highlight)}
+.timeline-dot.planned{background:var(--color-surface-dynamic);border:2px solid var(--color-border)}
+.timeline-content{flex:1;min-width:0}
+.timeline-title{font-size:var(--text-xs);font-weight:600;color:var(--color-text)}
+.timeline-detail{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:2px;line-height:1.5}
+.timeline-tag{display:inline-block;margin-top:4px;padding:1px 6px;background:var(--color-surface-offset);border-radius:var(--radius-sm);font-size:10px;color:var(--color-text-faint)}
+.tl-status{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--radius-full);font-size:10px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.tl-status.installing{background:var(--color-primary-highlight);color:var(--color-primary)}
+.tl-status.delivering{background:var(--color-warning-highlight);color:var(--color-warning)}
+.tl-status.matched{background:var(--color-success-highlight);color:var(--color-success)}
+.tl-status.confirming{background:var(--color-surface-dynamic);color:var(--color-text-muted)}
+
+/* ── ISO GRID (Lab Renovation tracker) ────────────────────────── */
+.iso-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-3)}
+.iso-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2);box-shadow:var(--shadow-sm)}
+.iso-code{font-size:var(--text-xs);font-weight:700;color:var(--color-primary);font-family:monospace;letter-spacing:.04em}
+.iso-name{font-size:var(--text-xs);color:var(--color-text-muted)}
+.iso-value{font-size:var(--text-sm);font-weight:700;color:var(--color-text);font-variant-numeric:tabular-nums}
+.iso-progress-wrap{background:var(--color-surface-offset);border-radius:var(--radius-full);height:6px;overflow:hidden}
+.iso-progress{height:100%;border-radius:var(--radius-full);transition:width 1.2s cubic-bezier(0.16,1,0.3,1)}
+.iso-progress.p1{background:var(--color-primary)}
+.iso-progress.p2{background:var(--color-success)}
+.iso-progress.p3{background:var(--color-gold)}
+.iso-progress.p4{background:var(--color-orange)}
+.iso-target{font-size:var(--text-xs);color:var(--color-text-faint)}
+
+/* ── LAB RENOVATION HEADER (parallel to stage-head but neutral) ─ */
+.scenario-head{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-5);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
+.scenario-head::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,var(--color-warning),var(--color-orange))}
+.scenario-head.ew::before{background:linear-gradient(180deg,var(--color-orange),var(--color-blue))}
+.scenario-icon{width:56px;height:56px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;background:var(--color-warning-highlight);color:var(--color-warning);flex-shrink:0}
+.scenario-icon.ew{background:linear-gradient(135deg,var(--color-warning-highlight),var(--color-primary-highlight));color:var(--color-orange)}
+.scenario-icon i{width:28px;height:28px}
+.scenario-info{flex:1;display:flex;flex-direction:column;gap:2px}
+.scenario-eyebrow{font-size:var(--text-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--color-warning)}
+.scenario-head.ew .scenario-eyebrow{color:var(--color-orange)}
+.scenario-title{font-size:var(--text-lg);font-weight:700;color:var(--color-text);letter-spacing:-0.01em}
+.scenario-tagline{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:4px;max-width:640px}
+
+/* ── ENERGY & WATER · DUAL COLUMN LAYOUT ──────────────────────── */
+.ew-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5)}
+.ew-col{display:flex;flex-direction:column;gap:var(--space-4)}
+.ew-col-head{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-4) var(--space-5);border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
+.ew-col-head::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px}
+.ew-col-head.energy::before{background:var(--color-orange)}
+.ew-col-head.water::before{background:var(--color-blue)}
+.ew-col-head-icon{width:38px;height:38px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ew-col-head.energy .ew-col-head-icon{background:var(--color-warning-highlight);color:var(--color-orange)}
+.ew-col-head.water .ew-col-head-icon{background:var(--color-primary-highlight);color:var(--color-blue)}
+.ew-col-head-icon i{width:20px;height:20px}
+.ew-col-title{font-size:var(--text-base);font-weight:700;color:var(--color-text)}
+.ew-col-head.energy .ew-col-title{color:var(--color-orange)}
+.ew-col-head.water .ew-col-title{color:var(--color-blue)}
+.ew-col-sub{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:2px}
+
+/* Annual target chips */
+.target-list{display:flex;flex-direction:column;gap:6px}
+.target-row{display:flex;align-items:flex-start;gap:var(--space-2);font-size:var(--text-xs);line-height:1.5;color:var(--color-text-muted)}
+.target-row::before{content:'';width:14px;height:14px;border-radius:50%;background:var(--color-surface-offset);border:2px solid var(--color-orange);flex-shrink:0;margin-top:2px}
+.target-row.water::before{border-color:var(--color-blue)}
+.target-row strong{color:var(--color-text);font-weight:600}
+
+/* Category list — for breakdown details */
+.cat-list{display:flex;flex-direction:column;gap:var(--space-2)}
+.cat-row{display:grid;grid-template-columns:140px 1fr auto;gap:var(--space-3);align-items:center;font-size:var(--text-xs);padding:6px 0;border-bottom:1px dashed var(--color-divider)}
+.cat-row:last-child{border-bottom:none}
+.cat-name{font-weight:500;color:var(--color-text)}
+.cat-bar-wrap{flex:1;background:var(--color-surface-offset);border-radius:99px;height:6px;overflow:hidden}
+.cat-bar{height:100%;border-radius:99px;transition:width 1s cubic-bezier(0.16,1,0.3,1)}
+.cat-pct{font-size:11px;color:var(--color-text-muted);font-variant-numeric:tabular-nums;width:42px;text-align:right;font-weight:600}
+.cat-levers{font-size:10px;color:var(--color-text-faint);margin-top:2px;line-height:1.5}
+
+/* Highlight callout */
+.callout{padding:var(--space-4) var(--space-5);background:linear-gradient(135deg,var(--color-warning-highlight),var(--color-surface));border:1px solid var(--color-warning);border-left:4px solid var(--color-orange);border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-2)}
+.callout.water{background:linear-gradient(135deg,var(--color-primary-highlight),var(--color-surface));border-color:var(--color-blue);border-left-color:var(--color-blue)}
+.callout-title{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm);font-weight:700;color:var(--color-orange)}
+.callout.water .callout-title{color:var(--color-blue)}
+.callout-title i{width:18px;height:18px}
+.callout-body{font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6}
+.callout-body strong{color:var(--color-text);font-weight:600}
+
+/* Logic boxes (smart scheduling / replacement) */
+.logic-grid{display:flex;flex-direction:column;gap:var(--space-3)}
+.logic-card{padding:var(--space-3) var(--space-4);background:var(--color-surface-offset);border-radius:var(--radius-md)}
+.logic-title{font-size:var(--text-xs);font-weight:600;color:var(--color-orange);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.logic-card.water .logic-title{color:var(--color-blue)}
+.logic-points{font-size:11px;color:var(--color-text-muted);line-height:1.6}
+.logic-points li{list-style:none;padding-left:14px;position:relative;margin-bottom:2px}
+.logic-points li::before{content:'→';position:absolute;left:0;color:var(--color-text-faint)}
+
+/* Economic feedback strip */
+.econ-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-2)}
+.econ-card{padding:var(--space-3);background:var(--color-surface-offset);border-radius:var(--radius-md);display:flex;flex-direction:column;gap:2px}
+.econ-card.highlight{background:var(--color-success-highlight);border-left:3px solid var(--color-success)}
+.econ-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--color-text-muted)}
+.econ-val{font-size:var(--text-base);font-weight:700;color:var(--color-text);font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
+.econ-val.success{color:var(--color-success)}
+.econ-sub{font-size:10px;color:var(--color-text-faint)}
+
+@media(max-width:1100px){.ew-grid{grid-template-columns:1fr}}
+
+/* ── WAREHOUSE PAGE ──────────────────────────────────────────────── */
+.scenario-head.wh::before{background:linear-gradient(180deg,var(--color-primary),var(--color-blue))}
+.scenario-icon.wh{background:var(--color-primary-highlight);color:var(--color-primary)}
+.scenario-head.wh .scenario-eyebrow{color:var(--color-primary)}
+
+/* Action toolbar — filters left, actions right */
+.action-toolbar{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);flex-wrap:wrap}
+.toolbar-section{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.toolbar-section.right{margin-left:auto}
+.toolbar-divider{width:1px;background:var(--color-divider);align-self:stretch;margin:0 var(--space-2)}
+.toolbar-label{font-size:11px;font-weight:600;color:var(--color-text-faint);text-transform:uppercase;letter-spacing:.04em;margin-right:var(--space-1)}
+
+.fchip{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:500;color:var(--color-text-muted);background:var(--color-surface-offset);border:1px solid transparent;cursor:pointer;transition:all var(--transition);white-space:nowrap}
+.fchip:hover{color:var(--color-text);background:var(--color-surface-dynamic)}
+.fchip.active{background:var(--color-primary-highlight);color:var(--color-primary);border-color:var(--color-primary)}
+
+.search-box{display:flex;align-items:center;gap:var(--space-2);padding:5px 12px;background:var(--color-surface-offset);border:1px solid var(--color-border);border-radius:var(--radius-md);font-size:var(--text-xs);min-width:220px}
+.search-box input{background:none;border:none;outline:none;color:var(--color-text);font:inherit;width:100%}
+.search-box input::placeholder{color:var(--color-text-faint)}
+.search-box i{color:var(--color-text-faint);width:14px;height:14px;flex-shrink:0}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:var(--radius-md);font-size:var(--text-xs);font-weight:600;cursor:pointer;transition:all var(--transition);white-space:nowrap}
+.btn i{width:14px;height:14px}
+.btn-primary{background:var(--color-primary);color:#fff}
+.btn-primary:hover{background:var(--color-primary-hover)}
+.btn-secondary{background:transparent;color:var(--color-text);border:1px solid var(--color-border)}
+.btn-secondary:hover{background:var(--color-surface-offset);border-color:var(--color-text-muted)}
+.btn-icon{padding:6px 8px}
+
+/* Asset ledger table specifics */
+.wh-ledger-wrap{overflow-x:auto}
+.ledger-table{width:100%;min-width:1100px;border-collapse:collapse;font-size:var(--text-xs)}
+.ledger-table th{font-size:10px;font-weight:700;color:var(--color-text-faint);text-align:left;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-border);white-space:nowrap;text-transform:uppercase;letter-spacing:.05em;background:var(--color-surface-offset)}
+.ledger-table td{padding:10px var(--space-3);border-bottom:1px solid var(--color-divider);font-variant-numeric:tabular-nums;vertical-align:middle}
+.ledger-table tr:hover td{background:var(--color-surface-offset)}
+.ledger-table tr.new-row{background:var(--color-success-highlight);animation:flash 1.6s ease-out 1}
+@keyframes flash{0%{background:var(--color-success-highlight)}100%{background:transparent}}
+
+.cat-tag{display:inline-block;padding:1px 6px;border-radius:var(--radius-sm);font-size:10px;font-weight:600;background:var(--color-surface-dynamic);color:var(--color-text-muted)}
+.cat-tag.lab{background:var(--color-warning-highlight);color:var(--color-warning)}
+.cat-tag.it{background:var(--color-error-highlight);color:var(--color-error)}
+.cat-tag.fur{background:var(--color-success-highlight);color:var(--color-success)}
+.cat-tag.struct{background:var(--color-primary-highlight);color:var(--color-primary)}
+.cat-tag.hvac{background:#3d2a1e;color:var(--color-orange)}
+.cat-tag.light{background:#3a2a10;color:var(--color-gold)}
+.cat-tag.water{background:#1a2c40;color:var(--color-blue)}
+.cat-tag.consum{background:var(--color-surface-dynamic);color:var(--color-text-muted)}
+
+.mat-chip{display:inline-block;padding:1px 6px;background:var(--color-surface-offset);border-radius:var(--radius-sm);font-size:10px;color:var(--color-text-muted);margin-right:3px;margin-bottom:1px;white-space:nowrap}
+.lc-pill{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:var(--radius-full);font-size:10px;font-weight:600}
+.lc-pill.active{background:var(--color-success-highlight);color:var(--color-success)}
+.lc-pill.idle{background:var(--color-surface-dynamic);color:var(--color-text-muted)}
+.lc-pill.repair{background:var(--color-warning-highlight);color:var(--color-warning)}
+.lc-pill.eos{background:var(--color-error-highlight);color:var(--color-error)}
+
+.health-cell{display:flex;align-items:center;gap:8px;font-size:11px}
+.ri-badge{display:inline-flex;align-items:center;justify-content:center;width:36px;font-weight:700;border-radius:var(--radius-sm);padding:1px 0}
+.from-to{display:flex;flex-direction:column;gap:1px;line-height:1.3}
+.from-to .from{color:var(--color-text-muted);font-size:10px}
+.from-to .to{color:var(--color-text);font-weight:500}
+.avail{font-size:11px;font-weight:600}
+.avail.now{color:var(--color-success)}
+.avail.future{color:var(--color-warning)}
+.avail.reserved{color:var(--color-error)}
+
+.status-pill.matched{background:var(--color-primary-highlight);color:var(--color-primary)}
+
+/* Activity strip */
+.activity-strip{padding:8px 14px;background:var(--color-primary-highlight);border-left:3px solid var(--color-primary);border-radius:var(--radius-md);font-size:11px;color:var(--color-text);display:flex;align-items:center;gap:10px}
+.activity-strip i{color:var(--color-primary);width:14px;height:14px}
+.activity-strip strong{color:var(--color-primary);font-weight:600}
+
+/* DRAWER — slides in from right */
+.drawer-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.5);opacity:0;pointer-events:none;transition:opacity var(--transition);z-index:90}
+.drawer-backdrop.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;width:520px;max-width:95vw;height:100vh;background:var(--color-surface-2);border-left:1px solid var(--color-border);box-shadow:var(--shadow-lg);transform:translateX(100%);transition:transform var(--transition);z-index:100;display:flex;flex-direction:column;overflow:hidden}
+.drawer.open{transform:translateX(0)}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:var(--space-5);border-bottom:1px solid var(--color-border);flex-shrink:0}
+.drawer-head .id-badge{display:inline-block;padding:2px 8px;background:var(--color-primary-highlight);color:var(--color-primary);font-family:monospace;font-weight:700;font-size:11px;border-radius:var(--radius-sm);margin-right:8px}
+.drawer-title{font-size:var(--text-base);font-weight:700;color:var(--color-text)}
+.drawer-close{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);color:var(--color-text-muted);cursor:pointer;transition:all var(--transition)}
+.drawer-close:hover{background:var(--color-surface-offset);color:var(--color-text)}
+.drawer-body{flex:1;overflow-y:auto;padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-5)}
+.drawer-foot{padding:var(--space-4) var(--space-5);border-top:1px solid var(--color-border);display:flex;gap:var(--space-2);justify-content:flex-end;flex-shrink:0;background:var(--color-surface)}
+
+.form-section{display:flex;flex-direction:column;gap:var(--space-2)}
+.form-section-title{font-size:10px;font-weight:700;color:var(--color-primary);text-transform:uppercase;letter-spacing:.06em;padding-bottom:6px;border-bottom:1px solid var(--color-divider)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+.form-row.full{grid-template-columns:1fr}
+.form-field{display:flex;flex-direction:column;gap:4px}
+.form-label{font-size:11px;font-weight:600;color:var(--color-text-muted)}
+.form-input,.form-select,.form-textarea{background:var(--color-surface-offset);border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:6px 10px;font-size:var(--text-xs);color:var(--color-text);font:inherit;outline:none;transition:border-color var(--transition);font-family:'Satoshi',system-ui,sans-serif}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--color-primary)}
+.form-textarea{min-height:54px;resize:vertical}
+.tag-picker{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;background:var(--color-surface-offset);border:1px solid var(--color-border);border-radius:var(--radius-sm);min-height:30px}
+.tag-pick{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:var(--color-primary-highlight);color:var(--color-primary);border-radius:var(--radius-full);font-size:10px;font-weight:600;cursor:pointer}
+.tag-pick.off{background:var(--color-surface-dynamic);color:var(--color-text-muted)}
+.radio-row{display:flex;gap:var(--space-3);flex-wrap:wrap}
+.radio-row label{display:inline-flex;align-items:center;gap:4px;font-size:var(--text-xs);color:var(--color-text);cursor:pointer}
+.checkbox-row{display:flex;flex-direction:column;gap:4px}
+.checkbox-row label{display:inline-flex;align-items:center;gap:6px;font-size:var(--text-xs);color:var(--color-text);cursor:pointer}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--color-primary)}
+.slider-wrap{display:flex;align-items:center;gap:8px}
+.slider-wrap input[type=range]{flex:1;accent-color:var(--color-primary)}
+.slider-val{font-weight:700;color:var(--color-primary);min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--color-success);color:#fff;padding:10px 18px;border-radius:var(--radius-md);font-size:var(--text-xs);font-weight:600;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transition:all 0.25s;z-index:200}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── ISO 59020 KPI MATRIX ───────────────────────────────────────── */
+.scenario-head.iso::before{background:linear-gradient(180deg,var(--color-gold),var(--color-orange))}
+.scenario-icon.iso{background:#3a2a10;color:var(--color-gold)}
+.scenario-head.iso .scenario-eyebrow{color:var(--color-gold)}
+
+.iso-matrix{width:100%;border-collapse:collapse}
+.iso-matrix th,.iso-matrix td{padding:14px 18px;border:1px solid var(--color-border);vertical-align:middle}
+.iso-matrix thead th{background:var(--color-surface-offset);font-size:11px;font-weight:700;color:var(--color-text-faint);text-transform:uppercase;letter-spacing:.06em;text-align:center}
+.iso-matrix thead th:first-child{text-align:left;background:var(--color-surface-2)}
+.iso-matrix thead th.col-lab{color:var(--color-primary)}
+.iso-matrix thead th.col-aaas{color:var(--color-blue)}
+.iso-matrix thead th.col-ew{color:var(--color-success)}
+.iso-matrix tbody td{background:var(--color-surface);font-size:var(--text-sm);text-align:center;color:var(--color-text)}
+.iso-matrix tbody td.indicator{text-align:left;background:var(--color-surface-2);min-width:280px;max-width:320px}
+.iso-matrix tbody td.indicator .iso-code-row{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.iso-matrix tbody td.indicator .iso-code{font-family:monospace;font-weight:700;font-size:13px;color:var(--color-primary)}
+.iso-matrix tbody td.indicator .iso-name{font-size:13px;font-weight:600;color:var(--color-text)}
+.iso-matrix tbody td.indicator .iso-formula{font-size:10.5px;color:var(--color-text-muted);font-style:italic;line-height:1.5;margin-top:2px;font-family:'Satoshi',system-ui,sans-serif}
+.iso-matrix tbody td.indicator .iso-formula code{font-family:monospace;color:var(--color-text);background:var(--color-surface-offset);padding:1px 4px;border-radius:3px;font-size:10px;font-style:normal}
+.iso-matrix .val{font-size:var(--text-lg);font-weight:700;letter-spacing:-0.01em;font-variant-numeric:tabular-nums}
+.iso-matrix .val.lab{color:var(--color-primary)}
+.iso-matrix .val.aaas{color:var(--color-blue)}
+.iso-matrix .val.ew{color:var(--color-success)}
+.iso-matrix .val.money{color:var(--color-gold)}
+.iso-matrix .val-sub{font-size:11px;color:var(--color-text-muted);font-weight:500;margin-top:2px}
+.iso-matrix .empty{color:var(--color-text-faint);font-size:var(--text-base)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-label="EIT Logo">
+      <rect x="2" y="2" width="9" height="9" rx="2" fill="var(--color-primary)" opacity=".9"/>
+      <rect x="13" y="2" width="9" height="9" rx="2" fill="var(--color-primary)" opacity=".5"/>
+      <rect x="2" y="13" width="9" height="9" rx="2" fill="var(--color-primary)" opacity=".5"/>
+      <path d="M13 17.5h9M17.5 13v9" stroke="var(--color-primary)" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    EIT Asset Circularity
+  </div>
+  <div style="margin-left:var(--space-6)">
+    <div class="page-title">AaaS · Three-Stage Architecture</div>
+    <div class="page-sub">Procurement → In-house Circulation → End-of-service Routing · UDT × CE × ISO 59020</div>
+  </div>
+  <div class="topbar-right">
+    <div class="badge-live">Live</div>
+    <button class="theme-toggle" data-theme-toggle aria-label="Switch theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="nav-section">Overview</div>
+  <div class="nav-item"><i data-lucide="layout-dashboard"></i>Dashboard overview</div>
+  <div class="nav-item"><i data-lucide="warehouse"></i>Warehouse</div>
+  <div class="nav-section" style="margin-top:var(--space-4)">Scenarios</div>
+  <div class="nav-item active"><i data-lucide="shuffle"></i>Asset-as-a-Service</div>
+  <div class="nav-sub s1" onclick="document.getElementById('stage-1').scrollIntoView({behavior:'smooth'})">① Procurement</div>
+  <div class="nav-sub s2" onclick="document.getElementById('stage-2').scrollIntoView({behavior:'smooth'})">② In-house Circulation</div>
+  <div class="nav-sub s3" onclick="document.getElementById('stage-3').scrollIntoView({behavior:'smooth'})">③ End-of-service</div>
+  <div class="nav-item"><i data-lucide="flask-conical"></i>Lab Renovation</div>
+  <div class="nav-item"><i data-lucide="zap"></i>Energy &amp; Water</div>
+  <div class="nav-section" style="margin-top:var(--space-4)">Reports</div>
+  <div class="nav-item"><i data-lucide="bar-chart-2"></i>ISO 59020 KPIs</div>
+  <div class="nav-item"><i data-lucide="download"></i>ESG Export</div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PAGE · ASSET-AS-A-SERVICE (3-stage architecture)                     -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<div id="page-aaas" class="page active">
+
+  <!-- ── HERO · PIPELINE OVERVIEW ─────────────────────────── -->
+  <div>
+    <div class="section-head">
+      <div>
+        <div class="section-title">AaaS · Operating Snapshot</div>
+        <div class="section-sub">Q2 2026 · 152 pooled assets · CE outcomes without sacrificing research efficiency</div>
+      </div>
+      <span class="chip">Q2 2026</span>
+    </div>
+
+    <div class="pipeline">
+      <div class="pipe-step s1">
+        <div class="pipe-num">① Procurement</div>
+        <div class="pipe-title">Lock circular potential</div>
+        <div class="pipe-desc">Move from "buying assets" to "buying service / capability"; bind take-back & repair-index clauses at contract stage.</div>
+      </div>
+      <div class="pipe-arrow"><i data-lucide="arrow-right"></i></div>
+      <div class="pipe-step s2">
+        <div class="pipe-num">② In-house Circulation</div>
+        <div class="pipe-title">AI-driven life extension</div>
+        <div class="pipe-desc">IoT-based load sensing + RUL prediction + AI cross-school re-matching to maximise research-hour utilisation.</div>
+      </div>
+      <div class="pipe-arrow"><i data-lucide="arrow-right"></i></div>
+      <div class="pipe-step s3">
+        <div class="pipe-num">③ End-of-service</div>
+        <div class="pipe-title">Scientific routing</div>
+        <div class="pipe-desc">Refurbish → internal reuse → value recovery → material recovery: optimised disposition with TCO close-out.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── HEADLINE KPIs ─────────────────────────── -->
+  <div>
+    <div class="kpi-grid">
+      <div class="kpi-card t-primary">
+        <div class="kpi-label"><i data-lucide="circle-dot" style="width:13px;height:13px"></i> Active Service Contracts</div>
+        <div class="kpi-value">38</div>
+        <div class="kpi-delta up">↑ 6 this quarter</div>
+      </div>
+      <div class="kpi-card t-success">
+        <div class="kpi-label"><i data-lucide="boxes" style="width:13px;height:13px"></i> Pooled Assets</div>
+        <div class="kpi-value">152</div>
+        <div class="kpi-delta up">↑ 12 onboarded</div>
+      </div>
+      <div class="kpi-card t-gold">
+        <div class="kpi-label"><i data-lucide="piggy-bank" style="width:13px;height:13px"></i> CapEx Avoided · YTD</div>
+        <div class="kpi-value">¥3.85 M</div>
+        <div class="kpi-delta up">42 redundant purchases blocked</div>
+      </div>
+      <div class="kpi-card t-blue">
+        <div class="kpi-label"><i data-lucide="activity" style="width:13px;height:13px"></i> Research Uptime</div>
+        <div class="kpi-value">99.2%</div>
+        <div class="kpi-delta up">SLA honoured · zero downtime due to CE policy</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SCOPING NOTE ────────────────────────── -->
+  <div class="scoping-banner">
+    <i data-lucide="alert-triangle" style="width:18px;height:18px"></i>
+    <div>
+      <strong>Scoping Note · </strong>
+      This dashboard tracks <strong>AaaS · provider side</strong> (campus-internal asset servitisation). Adoption of
+      <strong>XaaS · consumer side</strong> (subscription to external BIM / IoT / CDE) requires an independent
+      market-feasibility assessment and is <strong>not committed to at this stage</strong>.
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════ -->
+  <!-- STAGE ① · PROCUREMENT (ONBOARDING)                        -->
+  <!-- ════════════════════════════════════════════════════════ -->
+  <section id="stage-1" class="stage">
+
+    <div class="stage-head s1">
+      <div class="stage-num">01</div>
+      <div class="stage-info">
+        <div class="stage-eyebrow">PROCUREMENT · ONBOARDING</div>
+        <div class="stage-title">Lock Circular Potential at Contract Stage</div>
+        <div class="stage-tagline">Shift from "buying assets" to "buying service / buying capability". Bind take-back, refurbishment-clause, repair-index, and modularity tags when the asset enters EIT.</div>
+      </div>
+      <div class="stage-iso">
+        <div class="stage-iso-label">ISO 59020 mapping</div>
+        <div class="stage-iso-codes">
+          <span>A.2.2 Reused inflow</span>
+          <span>A.2.3 Recycled inflow</span>
+          <span>B.2.1 Procurement coverage</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage 1 KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card t-success">
+        <div class="kpi-label"><i data-lucide="leaf" style="width:13px;height:13px"></i> Green Procurement Rate</div>
+        <div class="kpi-value">64%</div>
+        <div class="kpi-delta up">target 70% · EPEAT / TCO certified</div>
+      </div>
+      <div class="kpi-card t-error">
+        <div class="kpi-label"><i data-lucide="trash-2" style="width:13px;height:13px"></i> Blacklist Spend (single-use)</div>
+        <div class="kpi-value">¥48 K</div>
+        <div class="kpi-delta good-down">↓ 23% MoM · target ↓ 40% YoY</div>
+      </div>
+      <div class="kpi-card t-primary">
+        <div class="kpi-label"><i data-lucide="file-signature" style="width:13px;height:13px"></i> AaaS Clauses Coverage</div>
+        <div class="kpi-value">48%</div>
+        <div class="kpi-delta up">contracts with take-back / refurbishment / upgrade</div>
+      </div>
+      <div class="kpi-card t-gold">
+        <div class="kpi-label"><i data-lucide="wrench" style="width:13px;height:13px"></i> Repair Index · Avg</div>
+        <div class="kpi-value">7.2 / 10</div>
+        <div class="kpi-delta neutral">modularity score for new onboarded assets</div>
+      </div>
+      <div class="kpi-card t-blue">
+        <div class="kpi-label"><i data-lucide="package-plus" style="width:13px;height:13px"></i> Onboarded This Quarter</div>
+        <div class="kpi-value">32</div>
+        <div class="kpi-delta up">12 with full circular tags</div>
+      </div>
+    </div>
+
+    <!-- Stage 1 Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Green vs Conventional Procurement</div>
+            <div class="section-sub">By spend (¥K) · Q2 2026</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="greenProc"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Blacklist Spend Trend</div>
+            <div class="section-sub">Single-use / non-recyclable items · monthly ¥K</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="blacklist"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Recently Onboarded Contracts table -->
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Recently Onboarded · Circular Clauses Registered</div>
+          <div class="section-sub">Take-back / refurbishment / repair index / modularity registered to UDT Asset Passport</div>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Supplier</th>
+            <th>Take-back</th>
+            <th>Refurb.</th>
+            <th>Modularity</th>
+            <th style="text-align:right">Repair Index</th>
+            <th>Term</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="procTbody"></tbody>
+      </table>
+    </div>
+
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════ -->
+  <!-- STAGE ② · IN-HOUSE CIRCULATION                            -->
+  <!-- ════════════════════════════════════════════════════════ -->
+  <section id="stage-2" class="stage">
+
+    <div class="stage-head s2">
+      <div class="stage-num">02</div>
+      <div class="stage-info">
+        <div class="stage-eyebrow">IN-HOUSE CIRCULATION · ACTIVE LIFECYCLE</div>
+        <div class="stage-title">AI-Driven Life Extension &amp; Cross-School Re-matching</div>
+        <div class="stage-tagline">Real-time IoT load sensing + dynamic Remaining Useful Life (RUL) prediction + AI re-matching of idle assets to high-need labs — maximising the "research-usable life" of each device.</div>
+      </div>
+      <div class="stage-iso">
+        <div class="stage-iso-label">ISO 59020 mapping</div>
+        <div class="stage-iso-codes">
+          <span>A.6.1 Use intensity</span>
+          <span>A.3.3 Reuse outflow</span>
+          <span>B.3.1 Asset records</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RUL alert band -->
+    <div class="alert-band">
+      <i data-lucide="bell-ring" style="width:18px;height:18px"></i>
+      <div>
+        <strong>7 RUL alerts</strong> · 7 assets predicted to reach end-of-service within 3 months — spare-parts replenishment / preventive-maintenance triggered to avoid research downtime.
+      </div>
+    </div>
+
+    <!-- Stage 2 KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card t-primary">
+        <div class="kpi-label"><i data-lucide="gauge" style="width:13px;height:13px"></i> Avg Operational Intensity</div>
+        <div class="kpi-value">68%</div>
+        <div class="kpi-delta up">+47% vs pre-AaaS baseline</div>
+      </div>
+      <div class="kpi-card t-blue">
+        <div class="kpi-label"><i data-lucide="clock" style="width:13px;height:13px"></i> Total Operating Hours · Q</div>
+        <div class="kpi-value">24,580 h</div>
+        <div class="kpi-delta up">across 152 pooled assets</div>
+      </div>
+      <div class="kpi-card t-error">
+        <div class="kpi-label"><i data-lucide="alert-triangle" style="width:13px;height:13px"></i> RUL Alerts (&lt; 3 mo)</div>
+        <div class="kpi-value">7</div>
+        <div class="kpi-delta neutral">spare-parts triggered</div>
+      </div>
+      <div class="kpi-card t-success">
+        <div class="kpi-label"><i data-lucide="repeat" style="width:13px;height:13px"></i> AI Re-matches · Q</div>
+        <div class="kpi-value">12</div>
+        <div class="kpi-delta up">cross-school redeployments</div>
+      </div>
+      <div class="kpi-card t-gold">
+        <div class="kpi-label"><i data-lucide="settings" style="width:13px;height:13px"></i> Active Maintenance</div>
+        <div class="kpi-value">18</div>
+        <div class="kpi-delta neutral">preventive · 4 corrective</div>
+      </div>
+    </div>
+
+    <!-- Stage 2 Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Operational Intensity · Real-time IoT</div>
+            <div class="section-sub">% rated load · live snapshot across asset categories</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="opIntensity"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">RUL Distribution · AI Estimation</div>
+            <div class="section-sub">Predicted remaining useful life (months) · 152 assets</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="rulDist"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Cross-school re-matching cards -->
+    <div>
+      <div class="section-head">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">AI Cross-School Re-matching · Highlighted</div>
+          <div class="section-sub">Idle-detection → high-priority project routing · ISO 59020 A.3.3 / A.6.1</div>
+        </div>
+      </div>
+      <div class="match-grid" id="matchGrid"></div>
+    </div>
+
+    <!-- Predictive alerts table -->
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Predictive Maintenance &amp; RUL Alerts</div>
+          <div class="section-sub">Top alerts ranked by impact on research continuity</div>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Custodian</th>
+            <th style="text-align:right">Op. Hours</th>
+            <th style="text-align:right">RUL (mo)</th>
+            <th>Trigger</th>
+            <th>Action</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="rulTbody"></tbody>
+      </table>
+    </div>
+
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════ -->
+  <!-- STAGE ③ · END-OF-SERVICE ROUTING                          -->
+  <!-- ════════════════════════════════════════════════════════ -->
+  <section id="stage-3" class="stage">
+
+    <div class="stage-head s3">
+      <div class="stage-num">03</div>
+      <div class="stage-info">
+        <div class="stage-eyebrow">END-OF-SERVICE · ROUTING &amp; GOVERNANCE</div>
+        <div class="stage-title">Scientific Disposition &amp; TCO Close-out</div>
+        <div class="stage-tagline">After contract termination, AI directs the asset along the optimal route — refurbishment → internal reuse → value recovery → material recovery — closing the economic loop and feeding back into procurement.</div>
+      </div>
+      <div class="stage-iso">
+        <div class="stage-iso-label">ISO 59020 mapping</div>
+        <div class="stage-iso-codes">
+          <span>A.3.3 Reuse outflow</span>
+          <span>A.3.4 Recycling outflow</span>
+          <span>B.6.3 Value retention</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage 3 KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card t-primary">
+        <div class="kpi-label"><i data-lucide="recycle" style="width:13px;height:13px"></i> Refurbishment</div>
+        <div class="kpi-value">38%</div>
+        <div class="kpi-delta neutral">supplier take-back / OEM refurb</div>
+      </div>
+      <div class="kpi-card t-success">
+        <div class="kpi-label"><i data-lucide="building-2" style="width:13px;height:13px"></i> Internal Reuse</div>
+        <div class="kpi-value">32%</div>
+        <div class="kpi-delta neutral">downgraded to teaching labs</div>
+      </div>
+      <div class="kpi-card t-gold">
+        <div class="kpi-label"><i data-lucide="coins" style="width:13px;height:13px"></i> Value Recovery</div>
+        <div class="kpi-value">18%</div>
+        <div class="kpi-delta up">¥620 K residual recovered YTD</div>
+      </div>
+      <div class="kpi-card t-warning">
+        <div class="kpi-label"><i data-lucide="package-search" style="width:13px;height:13px"></i> Material Recovery</div>
+        <div class="kpi-value">12%</div>
+        <div class="kpi-delta good-down">last-resort path · target &lt; 10%</div>
+      </div>
+    </div>
+
+    <!-- Routing distribution visual -->
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Routing Distribution · End-of-Service Flow</div>
+          <div class="section-sub">Where assets go after contract close-out · Q2 2026 (n = 22 ended)</div>
+        </div>
+      </div>
+      <div class="routing-bar">
+        <div class="routing-seg" style="background:var(--color-primary);flex-grow:38">38% Refurb</div>
+        <div class="routing-seg" style="background:var(--color-success);flex-grow:32">32% Reuse</div>
+        <div class="routing-seg" style="background:var(--color-gold);flex-grow:18;color:#1a1000">18% Value</div>
+        <div class="routing-seg" style="background:var(--color-orange);flex-grow:12">12% Material</div>
+      </div>
+      <div class="routing-legend">
+        <div class="routing-legend-item">
+          <div class="routing-legend-row"><span class="routing-legend-dot" style="background:var(--color-primary)"></span><span class="routing-legend-label">Refurbishment</span></div>
+          <div class="routing-legend-value">8 / 22</div>
+          <div class="routing-legend-sub">OEM take-back · 1st priority</div>
+        </div>
+        <div class="routing-legend-item">
+          <div class="routing-legend-row"><span class="routing-legend-dot" style="background:var(--color-success)"></span><span class="routing-legend-label">Internal Reuse</span></div>
+          <div class="routing-legend-value">7 / 22</div>
+          <div class="routing-legend-sub">Downgraded to teaching labs</div>
+        </div>
+        <div class="routing-legend-item">
+          <div class="routing-legend-row"><span class="routing-legend-dot" style="background:var(--color-gold)"></span><span class="routing-legend-label">Value Recovery</span></div>
+          <div class="routing-legend-value">4 / 22</div>
+          <div class="routing-legend-sub">Resale of working components</div>
+        </div>
+        <div class="routing-legend-item">
+          <div class="routing-legend-row"><span class="routing-legend-dot" style="background:var(--color-orange)"></span><span class="routing-legend-label">Material Recovery</span></div>
+          <div class="routing-legend-value">3 / 22</div>
+          <div class="routing-legend-sub">Raw-material recycling · last resort</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TCO close-out -->
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">TCO Close-out · Average Per Asset</div>
+          <div class="section-sub">Original CapEx vs operating cost vs end-of-service recovery · ISO 59020 B.6.3 Value retention</div>
+        </div>
+      </div>
+      <div class="tco-grid">
+        <div class="tco-card">
+          <div class="tco-label">Original CapEx</div>
+          <div class="tco-val">¥185 K</div>
+          <div class="tco-sub">Avg purchase price (asset-weighted)</div>
+        </div>
+        <div class="tco-card">
+          <div class="tco-label">Operating Cost</div>
+          <div class="tco-val">¥38 K</div>
+          <div class="tco-sub">Maintenance + utilities · life-cycle</div>
+        </div>
+        <div class="tco-card recovery">
+          <div class="tco-label">EoS Recovery</div>
+          <div class="tco-val recovery">+ ¥41 K</div>
+          <div class="tco-sub">Refurb credit + resale + materials</div>
+        </div>
+        <div class="tco-card">
+          <div class="tco-label">Net TCO</div>
+          <div class="tco-val">¥182 K</div>
+          <div class="tco-sub">22% reduction vs pre-AaaS baseline</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- End-of-service queue -->
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">End-of-Service Queue · Routing Decisions</div>
+          <div class="section-sub">Active dispositions · Q2 2026</div>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Last Custodian</th>
+            <th>Service End</th>
+            <th>Recommended Route</th>
+            <th style="text-align:right">Est. Recovery</th>
+            <th>ISO mapping</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="eosTbody"></tbody>
+      </table>
+    </div>
+
+  </section>
+
+  <!-- ── BOTTOM · ISO 59020 SUMMARY ─────────────── -->
+  <div>
+    <div class="section-head">
+      <div>
+        <div class="section-title">ISO 59020 Indicators · AaaS-wide</div>
+        <div class="section-sub">Live tracking against Year-2 targets · aggregated across all three stages</div>
+      </div>
+    </div>
+    <div class="charts-grid three">
+      <div class="chart-card">
+        <div class="section-title" style="font-size:var(--text-sm);margin-bottom:8px">Inflow indicators (A.2)</div>
+        <div class="iso-line" data-code="A.2.2" data-name="Reused inflow ratio" data-cur="28" data-tgt="35" data-unit="%"></div>
+        <div class="iso-line" data-code="A.2.3" data-name="Recycled inflow ratio" data-cur="22" data-tgt="30" data-unit="%"></div>
+        <div class="iso-line" data-code="B.2.1" data-name="Circular procurement coverage" data-cur="48" data-tgt="60" data-unit="%"></div>
+      </div>
+      <div class="chart-card">
+        <div class="section-title" style="font-size:var(--text-sm);margin-bottom:8px">In-use indicators (A.6 / B.3)</div>
+        <div class="iso-line" data-code="A.6.1" data-name="Use intensity (h / asset · yr)" data-cur="1456" data-tgt="1800" data-unit=""></div>
+        <div class="iso-line" data-code="B.3.1" data-name="Asset circularity records" data-cur="87" data-tgt="95" data-unit="%"></div>
+        <div class="iso-line" data-code="B.4.3" data-name="Service-mode energy intensity" data-cur="11.4" data-tgt="9.5" data-unit=" kWh/h" data-invert="1"></div>
+      </div>
+      <div class="chart-card">
+        <div class="section-title" style="font-size:var(--text-sm);margin-bottom:8px">Outflow indicators (A.3 / B.6)</div>
+        <div class="iso-line" data-code="A.3.3" data-name="Actual reuse outflow" data-cur="41" data-tgt="50" data-unit="%"></div>
+        <div class="iso-line" data-code="A.3.4" data-name="Actual recycling outflow" data-cur="12" data-tgt="10" data-unit="%" data-invert="1"></div>
+        <div class="iso-line" data-code="B.6.3" data-name="Value retention ratio" data-cur="58" data-tgt="65" data-unit="%"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page-aaas -->
+
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PAGE · LAB RENOVATION (Construction Asset Circularity & Value)       -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<div id="page-lab" class="page">
+
+  <!-- Scenario header -->
+  <div class="scenario-head">
+    <div class="scenario-icon"><i data-lucide="flask-conical"></i></div>
+    <div class="scenario-info">
+      <div class="scenario-eyebrow">SCENARIO · CONSTRUCTION ASSET CIRCULARITY</div>
+      <div class="scenario-title">Lab Renovation · Material Reuse &amp; Asset Passport Pipeline</div>
+      <div class="scenario-tagline">Renovation cycle Q2 2026 · EIT Ningbo Phase II — dismantled lab assets flow from inventory through Asset Passport creation into the renovation candidate pool, then matched to active renovation projects.</div>
+    </div>
+    <div class="stage-iso">
+      <div class="stage-iso-label">ISO 59020 mapping</div>
+      <div class="stage-iso-codes">
+        <span>A.2.2 / A.2.3 Inflow</span>
+        <span>A.3.3 / A.3.4 Outflow</span>
+        <span>B.6.3 Value</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI strip (ported from v13e) -->
+  <div>
+    <div class="kpi-grid">
+      <div class="kpi-card t-primary">
+        <div class="kpi-label"><i data-lucide="boxes" style="width:13px;height:13px"></i> Warehouse Inventory</div>
+        <div class="kpi-value">247</div>
+        <div class="kpi-delta up">↑ 18 this month</div>
+      </div>
+      <div class="kpi-card t-success">
+        <div class="kpi-label"><i data-lucide="file-badge" style="width:13px;height:13px"></i> Asset Passport Created</div>
+        <div class="kpi-value">183</div>
+        <div class="kpi-delta up">74.1% of inventory</div>
+      </div>
+      <div class="kpi-card t-gold">
+        <div class="kpi-label"><i data-lucide="link-2" style="width:13px;height:13px"></i> Matched to Renovation</div>
+        <div class="kpi-value">96</div>
+        <div class="kpi-delta up">52.5% match rate</div>
+      </div>
+      <div class="kpi-card t-orange">
+        <div class="kpi-label"><i data-lucide="badge-dollar-sign" style="width:13px;height:13px"></i> Net Value Saved (B.6.3)</div>
+        <div class="kpi-value">¥138 K</div>
+        <div class="kpi-delta up">avoided procurement &minus; logistics</div>
+      </div>
+      <div class="kpi-card t-warning">
+        <div class="kpi-label"><i data-lucide="recycle" style="width:13px;height:13px"></i> Overall Reuse Rate</div>
+        <div class="kpi-value">61%</div>
+        <div class="kpi-delta neutral">target: 70% by Y2</div>
+      </div>
+      <div class="kpi-card t-blue">
+        <div class="kpi-label"><i data-lucide="leaf" style="width:13px;height:13px"></i> Virgin Resource Avoided</div>
+        <div class="kpi-value">8.4 t</div>
+        <div class="kpi-delta up">est. CO₂e saved 12.1 t</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Asset Condition Breakdown</div>
+          <div class="section-sub">247 assets in current inventory</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="labCondition"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Assets by Category</div>
+          <div class="section-sub">Reusable · needs repair · material-only</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="labCategory"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Asset Passport pipeline funnel -->
+  <div class="chart-card">
+    <div class="section-head" style="margin-bottom:var(--space-3)">
+      <div>
+        <div class="section-title" style="font-size:var(--text-sm)">Asset Passport Pipeline · From Inventory to Renovation Match</div>
+        <div class="section-sub">Dismantled assets flow into UDT asset domain → renovation candidate pool → final matching</div>
+      </div>
+    </div>
+    <div class="funnel" id="labFunnel"></div>
+  </div>
+
+  <!-- Recent Assets table + Renovation timeline -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Recent Assets in CDE</div>
+          <div class="section-sub">Latest assets · procurement, in-use transfer, outflow routing</div>
+        </div>
+      </div>
+      <table class="data-table" id="labAssetTable"></table>
+    </div>
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Upcoming Renovation Schedule</div>
+          <div class="section-sub">Material match status per active project · Q2–Q3 2026</div>
+        </div>
+      </div>
+      <div class="timeline" id="labTimeline"></div>
+    </div>
+  </div>
+
+  <!-- Asset Lifecycle Match Board -->
+  <div>
+    <div class="section-head">
+      <div>
+        <div class="section-title" style="font-size:var(--text-sm)">Asset Lifecycle Match Board</div>
+        <div class="section-sub">From circular procurement to in-use matching and CE outflow routing · ISO 59020 A.2.2 / A.3.3 / A.3.4 / B.3.1</div>
+      </div>
+    </div>
+    <div class="match-grid" id="labMatchGrid"></div>
+  </div>
+
+  <!-- ISO 59020 Tracker (lab renovation) -->
+  <div>
+    <div class="section-head">
+      <div>
+        <div class="section-title" style="font-size:var(--text-sm)">ISO 59020 Circularity Indicators · Lab Renovation</div>
+        <div class="section-sub">Live progress against Year-2 targets</div>
+      </div>
+    </div>
+    <div class="iso-grid" id="labIsoGrid"></div>
+  </div>
+
+</div><!-- /page-lab -->
+
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PAGE · ENERGY & WATER EFFICIENCY                                     -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<div id="page-ew" class="page">
+
+  <!-- Scenario header -->
+  <div class="scenario-head ew">
+    <div class="scenario-icon ew"><i data-lucide="zap"></i></div>
+    <div class="scenario-info">
+      <div class="scenario-eyebrow">CAMPUS RESOURCE EFFICIENCY · ENERGY &amp; WATER</div>
+      <div class="scenario-title">Real-time Monitoring · Smart Scheduling · Source Replacement</div>
+      <div class="scenario-tagline">Not a consumption page — a campus resource control panel: reduce municipal-grid &amp; municipal-water dependence, lift renewable share, recover waste heat, and convert every action into an economic outcome.</div>
+    </div>
+    <div class="stage-iso">
+      <div class="stage-iso-label">ISO 59020 mapping</div>
+      <div class="stage-iso-codes">
+        <span>A.4.2 Renewable</span>
+        <span>B.4.3 Energy intensity</span>
+        <span>A.5.2 Circular water</span>
+        <span>A.5.4 On-site reuse</span>
+        <span>B.6.3 Net value</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 4 macro KPIs (top overview) ─────────────── -->
+  <div>
+    <div class="kpi-grid">
+      <div class="kpi-card t-orange">
+        <div class="kpi-label"><i data-lucide="plug-zap" style="width:13px;height:13px"></i> Municipal-Grid Reduction · Goal Progress</div>
+        <div class="kpi-value">73%</div>
+        <div class="kpi-delta up">target −20% YoY · −13.2 / −18 MWh this month</div>
+      </div>
+      <div class="kpi-card t-blue">
+        <div class="kpi-label"><i data-lucide="droplets" style="width:13px;height:13px"></i> Municipal-Water Reduction · Goal Progress</div>
+        <div class="kpi-value">77%</div>
+        <div class="kpi-delta up">target −20% YoY · −62 / −80 m³ this month</div>
+      </div>
+      <div class="kpi-card t-success">
+        <div class="kpi-label"><i data-lucide="sun" style="width:13px;height:13px"></i> Renewable Energy Share</div>
+        <div class="kpi-value">32%</div>
+        <div class="kpi-delta up">PV + waste-heat recovery · target 40%</div>
+      </div>
+      <div class="kpi-card t-gold">
+        <div class="kpi-label"><i data-lucide="banknote" style="width:13px;height:13px"></i> Total Monthly Savings</div>
+        <div class="kpi-value">¥7,310</div>
+        <div class="kpi-delta up">annualised ≈ ¥87,720</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DUAL COLUMN ─────────────────────────────── -->
+  <div class="ew-grid">
+
+    <!-- ============ LEFT · ENERGY ============ -->
+    <div class="ew-col">
+      <div class="ew-col-head energy">
+        <div class="ew-col-head-icon"><i data-lucide="zap"></i></div>
+        <div>
+          <div class="ew-col-title">Energy</div>
+          <div class="ew-col-sub">⚡ ¥0.538 / kWh (Ningbo civil tariff)</div>
+        </div>
+      </div>
+
+      <!-- Annual targets -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Annual Targets</div>
+            <div class="section-sub">Y2 2026 · campus-wide</div>
+          </div>
+        </div>
+        <div class="target-list">
+          <div class="target-row"><div><strong>−20%</strong> municipal-grid intake</div></div>
+          <div class="target-row"><div><strong>PV-first</strong> daytime load matching, minimise grid loss</div></div>
+          <div class="target-row"><div><strong>Lower peak load</strong> via load-shifting</div></div>
+          <div class="target-row"><div><strong>Higher</strong> energy intensity per m² / per activity</div></div>
+          <div class="target-row"><div><strong>Higher</strong> waste-heat recovery utilisation</div></div>
+        </div>
+      </div>
+
+      <!-- Energy category breakdown -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Consumption by Category</div>
+            <div class="section-sub">Share of total electricity · with key levers per category</div>
+          </div>
+        </div>
+        <div class="cat-list" id="energyCats"></div>
+      </div>
+
+      <!-- Heat Recovery callout -->
+      <div class="callout">
+        <div class="callout-title"><i data-lucide="recycle"></i> Waste-Heat Recovery Module</div>
+        <div class="callout-body">
+          Supercomputing &amp; data-centre rooms generate <strong>large quantities of low-grade waste heat</strong>.
+          Heat-exchangers + heat pumps lift it to usable temperatures, supplying
+          <strong>office heating, dormitory hot water</strong>, and other campus thermal demand —
+          turning <strong>already-consumed electricity into more usable value</strong> rather than just "using less".
+        </div>
+      </div>
+
+      <!-- Smart scheduling logic -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Smart Scheduling Logic</div>
+            <div class="section-sub">Digital twin × occupancy × PV matching · Load shifting</div>
+          </div>
+        </div>
+        <div class="logic-grid">
+          <div class="logic-card">
+            <div class="logic-title">A · Digital twin + occupancy + PV</div>
+            <ul class="logic-points">
+              <li>Sensors + occupancy detect empty classrooms / labs</li>
+              <li>HVAC and lighting auto-shut or dim down</li>
+              <li>PV output prioritised against daytime load → lift self-consumption</li>
+              <li>Reduce grid feed-in losses</li>
+            </ul>
+          </div>
+          <div class="logic-card">
+            <div class="logic-title">B · Load shifting</div>
+            <ul class="logic-points">
+              <li>Shiftable loads moved to PV peak hours</li>
+              <li>Avoid municipal-grid reliance during peak tariff</li>
+              <li>Optimise peak-valley pricing exposure</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Energy economic feedback -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Energy · Economic Feedback</div>
+            <div class="section-sub">Translating kWh saved into ¥</div>
+          </div>
+        </div>
+        <div class="econ-grid">
+          <div class="econ-card"><div class="econ-label">Saved this month</div><div class="econ-val">−13.2 MWh</div><div class="econ-sub">vs target −18 MWh</div></div>
+          <div class="econ-card"><div class="econ-label">PV self-consumption</div><div class="econ-val">8.6 MWh</div><div class="econ-sub">replacing municipal grid</div></div>
+          <div class="econ-card"><div class="econ-label">Heat-recovery offset</div><div class="econ-val">3.1 MWh</div><div class="econ-sub">heating cost avoided</div></div>
+          <div class="econ-card highlight"><div class="econ-label">Saved this month</div><div class="econ-val success">¥7,102</div><div class="econ-sub">civil tariff equivalent</div></div>
+          <div class="econ-card"><div class="econ-label">PV-replaced ¥</div><div class="econ-val">¥4,627</div><div class="econ-sub">at ¥0.538/kWh</div></div>
+          <div class="econ-card highlight"><div class="econ-label">Annualised saving</div><div class="econ-val success">¥85.2 K</div><div class="econ-sub">12-month forward run</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ RIGHT · WATER ============ -->
+    <div class="ew-col">
+      <div class="ew-col-head water">
+        <div class="ew-col-head-icon"><i data-lucide="droplets"></i></div>
+        <div>
+          <div class="ew-col-title">Water</div>
+          <div class="ew-col-sub">💧 ¥3.35 / m³ (Ningbo civil tariff)</div>
+        </div>
+      </div>
+
+      <!-- Annual targets -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Annual Targets</div>
+            <div class="section-sub">Y2 2026 · campus-wide</div>
+          </div>
+        </div>
+        <div class="target-list">
+          <div class="target-row water"><div><strong>−20%</strong> municipal-water intake</div></div>
+          <div class="target-row water"><div><strong>Higher</strong> rainwater harvesting</div></div>
+          <div class="target-row water"><div><strong>Higher</strong> grey-water reuse efficiency</div></div>
+          <div class="target-row water"><div><strong>Lower</strong> dependence on municipal supply</div></div>
+          <div class="target-row water"><div><strong>Sustainable</strong> irrigation &amp; landscape water</div></div>
+        </div>
+      </div>
+
+      <!-- Water two-tier breakdown -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Two-Tier Breakdown</div>
+            <div class="section-sub"><strong>Usage layer</strong> (lab/teaching/office/dorm/landscape) &nbsp;×&nbsp; <strong>Source layer</strong> (municipal/rain/grey)</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:6px;font-weight:600">Usage</div>
+            <div class="cat-list" id="waterUsage"></div>
+          </div>
+          <div>
+            <div class="section-title" style="font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:6px;font-weight:600">Source</div>
+            <div class="cat-list" id="waterSource"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Source replacement callout -->
+      <div class="callout water">
+        <div class="callout-title"><i data-lucide="cloud-rain"></i> Source-Replacement Logic</div>
+        <div class="callout-body">
+          The point is <strong>not "use less"</strong> — it's <strong>"replace"</strong>. Push <strong>rainwater</strong> to substitute municipal supply;
+          route <strong>grey water</strong> to non-research uses (irrigation, landscape, toilet flushing); make sure
+          irrigation &amp; landscape are <strong>not on pure municipal water</strong>; sub-meter every endpoint to detect leakage and over-use.
+        </div>
+      </div>
+
+      <!-- Water smart logic -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Smart Management Logic</div>
+            <div class="section-sub">Replacement-first · sub-metering · leakage detection</div>
+          </div>
+        </div>
+        <div class="logic-grid">
+          <div class="logic-card water">
+            <div class="logic-title">A · Source replacement</div>
+            <ul class="logic-points">
+              <li>Rainwater → first-priority substitution for municipal</li>
+              <li>Grey water → irrigation / landscape / toilet flushing</li>
+              <li>Lab clean / cooling on closed-loop where possible</li>
+            </ul>
+          </div>
+          <div class="logic-card water">
+            <div class="logic-title">B · Demand-side governance</div>
+            <ul class="logic-points">
+              <li>Soil-moisture-linked irrigation scheduling</li>
+              <li>Sub-metering by usage category to expose anomalies</li>
+              <li>Leakage detection on dormitory hot-water risers</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Water economic feedback -->
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:var(--space-3)">
+          <div>
+            <div class="section-title" style="font-size:var(--text-sm)">Water · Economic Feedback</div>
+            <div class="section-sub">Translating m³ saved into ¥</div>
+          </div>
+        </div>
+        <div class="econ-grid">
+          <div class="econ-card"><div class="econ-label">Saved this month</div><div class="econ-val">−62 m³</div><div class="econ-sub">vs target −80 m³</div></div>
+          <div class="econ-card"><div class="econ-label">Rain-replaced</div><div class="econ-val">38 m³</div><div class="econ-sub">municipal substituted</div></div>
+          <div class="econ-card"><div class="econ-label">Grey-water reused</div><div class="econ-val">24 m³</div><div class="econ-sub">to irrigation / flush</div></div>
+          <div class="econ-card highlight"><div class="econ-label">Saved this month</div><div class="econ-val success">¥208</div><div class="econ-sub">civil tariff equivalent</div></div>
+          <div class="econ-card"><div class="econ-label">Irrigation savings</div><div class="econ-val">¥127</div><div class="econ-sub">non-municipal sourcing</div></div>
+          <div class="econ-card highlight"><div class="econ-label">Annualised saving</div><div class="econ-val success">¥2.5 K</div><div class="econ-sub">12-month forward run</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /ew-grid -->
+
+  <!-- Combined economic strip -->
+  <div class="chart-card" style="background:linear-gradient(135deg,var(--color-success-highlight),var(--color-surface));border-left:4px solid var(--color-success)">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--space-4);align-items:center">
+      <div>
+        <div class="econ-label" style="font-size:11px">Combined monthly saving (E + W)</div>
+        <div style="font-size:32px;font-weight:800;color:var(--color-success);font-variant-numeric:tabular-nums">¥7,310</div>
+      </div>
+      <div>
+        <div class="econ-label" style="font-size:11px">Annualised forward run</div>
+        <div style="font-size:32px;font-weight:800;color:var(--color-success);font-variant-numeric:tabular-nums">¥87,720</div>
+      </div>
+      <div style="font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6">
+        At Ningbo civil tariff <strong>¥0.538 / kWh</strong> &amp; <strong>¥3.35 / m³</strong> · mapped to
+        <strong style="color:var(--color-primary)">ISO 59020 B.6.3</strong> circular-economy net value retention.
+      </div>
+    </div>
+  </div>
+
+  <!-- ISO 59020 indicators (E&W focused) -->
+  <div>
+    <div class="section-head">
+      <div>
+        <div class="section-title" style="font-size:var(--text-sm)">ISO 59020 Indicators · Energy &amp; Water</div>
+        <div class="section-sub">Live tracking against Year-2 targets</div>
+      </div>
+    </div>
+    <div class="iso-grid" id="ewIsoGrid"></div>
+  </div>
+
+</div><!-- /page-ew -->
+
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PAGE · WAREHOUSE (Asset Ledger)                                      -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<div id="page-warehouse" class="page">
+
+  <div class="scenario-head wh">
+    <div class="scenario-icon wh"><i data-lucide="warehouse"></i></div>
+    <div class="scenario-info">
+      <div class="scenario-eyebrow">WAREHOUSE · ASSET LEDGER</div>
+      <div class="scenario-title">Centralised Asset Passport Inventory</div>
+      <div class="scenario-tagline">Every item entering the warehouse already carries a unique Asset Passport — material composition, lifecycle status, maintenance record, circular attributes — across furniture, renovation materials and equipment.</div>
+    </div>
+    <div class="stage-iso">
+      <div class="stage-iso-label">ISO 59020 mapping</div>
+      <div class="stage-iso-codes">
+        <span>B.3.1 Asset records</span>
+        <span>A.6.1 Use intensity</span>
+        <span>B.6.3 Value retention</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI strip -->
+  <div>
+    <div class="kpi-grid">
+      <div class="kpi-card t-primary">
+        <div class="kpi-label"><i data-lucide="boxes" style="width:13px;height:13px"></i> Total Items in Warehouse</div>
+        <div class="kpi-value">692</div>
+        <div class="kpi-delta neutral">across 8 categories · all carry Asset Passports</div>
+      </div>
+      <div class="kpi-card t-gold">
+        <div class="kpi-label"><i data-lucide="banknote" style="width:13px;height:13px"></i> Total Replacement Value</div>
+        <div class="kpi-value">¥12.4 M</div>
+        <div class="kpi-delta neutral">portfolio book value</div>
+      </div>
+      <div class="kpi-card t-success">
+        <div class="kpi-label"><i data-lucide="check-circle" style="width:13px;height:13px"></i> Available Now</div>
+        <div class="kpi-value">248</div>
+        <div class="kpi-delta up">36% · immediately allocatable</div>
+      </div>
+      <div class="kpi-card t-blue">
+        <div class="kpi-label"><i data-lucide="timer" style="width:13px;height:13px"></i> Avg Dwell Time</div>
+        <div class="kpi-value">23 d</div>
+        <div class="kpi-delta good-down">↓ 4 d MoM · faster turnover</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action toolbar -->
+  <div class="action-toolbar">
+    <div class="toolbar-section">
+      <span class="toolbar-label">Category</span>
+      <span class="fchip active" data-filter="cat" data-val="all">All · 692</span>
+      <span class="fchip" data-filter="cat" data-val="lab">Lab Equipment · 95</span>
+      <span class="fchip" data-filter="cat" data-val="it">IT &amp; Compute · 64</span>
+      <span class="fchip" data-filter="cat" data-val="fur">Furniture · 142</span>
+      <span class="fchip" data-filter="cat" data-val="struct">Structural · 168</span>
+      <span class="fchip" data-filter="cat" data-val="hvac">HVAC · 56</span>
+      <span class="fchip" data-filter="cat" data-val="light">Lighting · 78</span>
+      <span class="fchip" data-filter="cat" data-val="water">Plumbing · 51</span>
+      <span class="fchip" data-filter="cat" data-val="consum">Consumables · 38</span>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="toolbar-section">
+      <span class="toolbar-label">Available</span>
+      <span class="fchip active" data-filter="avail" data-val="all">All</span>
+      <span class="fchip" data-filter="avail" data-val="now">Now</span>
+      <span class="fchip" data-filter="avail" data-val="future">Future</span>
+      <span class="fchip" data-filter="avail" data-val="reserved">Reserved</span>
+    </div>
+    <div class="toolbar-section right">
+      <div class="search-box"><i data-lucide="search"></i><input id="ledgerSearch" placeholder="Search by ID / asset / source"></div>
+      <button class="btn btn-primary" id="btnCreate"><i data-lucide="plus"></i>Create Asset Passport</button>
+      <button class="btn btn-secondary" id="btnImport"><i data-lucide="upload"></i>Bulk Import</button>
+      <button class="btn btn-secondary btn-icon" title="Export"><i data-lucide="download"></i></button>
+    </div>
+  </div>
+
+  <!-- Activity strip -->
+  <div class="activity-strip">
+    <i data-lucide="info"></i>
+    <div>Recent · <strong>You imported 24 assets via CSV</strong> 2 min ago · <strong>@audrey</strong> created AP-12692 14 min ago · audit log persisted to UDT CDE.</div>
+  </div>
+
+  <!-- Asset ledger table -->
+  <div class="chart-card">
+    <div class="section-head" style="margin-bottom:var(--space-3)">
+      <div>
+        <div class="section-title" style="font-size:var(--text-sm)">Asset Ledger · Asset Passports</div>
+        <div class="section-sub">Each row = one Asset Passport · 4 dimensions visible (material · lifecycle · maintenance · circular attributes) + source / destination + time availability</div>
+      </div>
+      <span class="chip" id="ledgerCount">23 of 692 shown</span>
+    </div>
+    <div class="wh-ledger-wrap">
+      <table class="ledger-table" id="ledgerTable">
+        <thead><tr>
+          <th>Passport ID</th>
+          <th>Asset / Model</th>
+          <th>Cat.</th>
+          <th>Material</th>
+          <th>Lifecycle</th>
+          <th>Health · RI</th>
+          <th>Source → Destination</th>
+          <th>Available</th>
+          <th>Status</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Bottom insights -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Routing Distribution</div>
+          <div class="section-sub">692 assets by intended downstream route</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="whRouting"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="section-head" style="margin-bottom:var(--space-3)">
+        <div>
+          <div class="section-title" style="font-size:var(--text-sm)">Time-Availability Timeline</div>
+          <div class="section-sub">When are they allocatable?</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="whTimeline"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- /page-warehouse -->
+
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PAGE · ISO 59020 KPIs (cross-scenario matrix)                        -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<div id="page-iso" class="page">
+
+  <div class="scenario-head iso">
+    <div class="scenario-icon iso"><i data-lucide="bar-chart-2"></i></div>
+    <div class="scenario-info">
+      <div class="scenario-eyebrow">REPORTS · ISO 59020 KPIs</div>
+      <div class="scenario-title">Cross-Scenario Indicator Matrix</div>
+      <div class="scenario-tagline">All ISO 59020 indicators in one view — formula in column 1, live values across the three priority scenarios. Empty cells indicate the indicator is not applicable to that scenario.</div>
+    </div>
+    <div class="stage-iso">
+      <div class="stage-iso-label">Reporting period</div>
+      <div class="stage-iso-codes"><span>Q2 2026</span></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <table class="iso-matrix">
+      <thead>
+        <tr>
+          <th>Indicator (with formula)</th>
+          <th class="col-lab">Lab Renovation</th>
+          <th class="col-aaas">Asset-as-a-Service</th>
+          <th class="col-ew">Energy &amp; Water</th>
+        </tr>
+      </thead>
+      <tbody id="isoMatrixBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Reading guide -->
+  <div class="chart-card" style="background:var(--color-surface-2)">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--space-4)">
+      <div>
+        <div style="font-size:10px;font-weight:700;color:var(--color-text-faint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Mandatory · A series</div>
+        <div style="font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6">Physical-flow indicators (inflow / in-use / outflow). Mandatory under ISO 59020 for any organisation reporting CE performance.</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;color:var(--color-text-faint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Mandatory · B series</div>
+        <div style="font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6">Management / system indicators (procurement coverage, asset records, value retention). Capture institutional CE practice.</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;color:var(--color-text-faint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Empty cell ( — )</div>
+        <div style="font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6">Indicator not applicable to this scenario at the current pilot stage. Will be activated as additional data flows come online.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page-iso -->
+
+</main>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- DRAWER · CREATE ASSET PASSPORT                                       -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<div class="drawer" id="drawerCreate">
+  <div class="drawer-head">
+    <div>
+      <span class="id-badge" id="newPassportId">AP-12693</span>
+      <span class="drawer-title">Create Asset Passport</span>
+    </div>
+    <div class="drawer-close" id="drawerClose"><i data-lucide="x"></i></div>
+  </div>
+  <div class="drawer-body">
+
+    <div class="form-section">
+      <div class="form-section-title">① Basic Identity</div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Asset name</label><input class="form-input" placeholder="e.g. HPLC system · Agilent 1260"></div>
+        <div class="form-field"><label class="form-label">Category</label>
+          <select class="form-select">
+            <option>Lab Equipment</option><option>IT &amp; Compute</option><option>Furniture &amp; Storage</option>
+            <option>Structural / Cleanroom</option><option>HVAC &amp; Cooling</option><option>Lighting &amp; Electrical</option>
+            <option>Plumbing &amp; Water</option><option>Renovation Consumables</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Quantity</label><input class="form-input" type="number" value="1"></div>
+        <div class="form-field"><label class="form-label">Replacement value (¥)</label><input class="form-input" type="number" placeholder="285000"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Source dept / lab</label><input class="form-input" placeholder="Materials Lab"></div>
+        <div class="form-field"><label class="form-label">Acquisition date</label><input class="form-input" type="date"></div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">② Material Composition</div>
+      <div class="form-field">
+        <label class="form-label">Material tags</label>
+        <div class="tag-picker">
+          <span class="tag-pick">Stainless 304</span>
+          <span class="tag-pick">Aluminum</span>
+          <span class="tag-pick off">FR4</span>
+          <span class="tag-pick off">HEPA H14</span>
+          <span class="tag-pick off">Glass</span>
+          <span class="tag-pick off">ABS plastic</span>
+          <span class="tag-pick off">Copper</span>
+          <span class="tag-pick off">+ add</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Embodied carbon (kg CO₂e, optional)</label><input class="form-input" type="number" placeholder="120"></div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">③ Lifecycle Status</div>
+      <div class="form-field">
+        <label class="form-label">Condition</label>
+        <div class="radio-row">
+          <label><input type="radio" name="cond" checked> Reusable</label>
+          <label><input type="radio" name="cond"> Needs repair</label>
+          <label><input type="radio" name="cond"> Material only</label>
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="form-label">Lifecycle stage</label>
+        <div class="radio-row">
+          <label><input type="radio" name="stage" checked> Active</label>
+          <label><input type="radio" name="stage"> Idle</label>
+          <label><input type="radio" name="stage"> Under repair</label>
+          <label><input type="radio" name="stage"> End-of-service</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Time availability</label>
+          <select class="form-select" id="availSelect">
+            <option value="now">Available now</option>
+            <option value="future">Available from…</option>
+            <option value="reserved">Reserved until…</option>
+          </select>
+        </div>
+        <div class="form-field"><label class="form-label">Date</label><input class="form-input" type="date" id="availDate" disabled></div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">④ Maintenance Record</div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Last maintenance</label><input class="form-input" type="date"></div>
+        <div class="form-field"><label class="form-label">Maintenance count</label><input class="form-input" type="number" value="0"></div>
+      </div>
+      <div class="checkbox-row">
+        <label><input type="checkbox"> OEM service contract active</label>
+      </div>
+      <div class="form-field"><label class="form-label">Notes</label><textarea class="form-textarea" placeholder="Free text — observed wear, calibration date, etc."></textarea></div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">⑤ Circular Attributes</div>
+      <div class="form-field">
+        <label class="form-label">Repair Index <span style="color:var(--color-text-faint)">(1 = unrepairable, 10 = fully modular)</span></label>
+        <div class="slider-wrap"><input type="range" min="1" max="10" value="7" id="riSlider"><span class="slider-val" id="riVal">7.0</span></div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Modularity</label>
+          <select class="form-select"><option>High</option><option>Medium</option><option>Low</option></select>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <label><input type="checkbox" checked> Supplier accepts return (take-back)</label>
+        <label><input type="checkbox" checked> Materials recyclable</label>
+        <label><input type="checkbox"> Reusable across schools / labs</label>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title">⑥ Routing Intent</div>
+      <div class="form-row">
+        <div class="form-field"><label class="form-label">Intended route</label>
+          <select class="form-select">
+            <option>Direct Reuse</option>
+            <option>Cross-school AaaS</option>
+            <option>Refurbish</option>
+            <option>Value Recovery</option>
+            <option>Material Recovery</option>
+          </select>
+        </div>
+        <div class="form-field"><label class="form-label">Destination (optional)</label><input class="form-input" placeholder="e.g. Photonics Lab — or leave blank for pool"></div>
+      </div>
+    </div>
+
+  </div>
+  <div class="drawer-foot">
+    <button class="btn btn-secondary" id="drawerCancel">Cancel</button>
+    <button class="btn btn-secondary">Save as Draft</button>
+    <button class="btn btn-primary" id="drawerCommit"><i data-lucide="check"></i>Commit to CDE</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+lucide.createIcons();
+
+// THEME TOGGLE
+document.querySelector('[data-theme-toggle]').addEventListener('click', () => {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  renderAllCharts();
+});
+
+function tk(name){return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();}
+function applyChartDefaults(){
+  Chart.defaults.font.family = "'Satoshi', system-ui, sans-serif";
+  Chart.defaults.color = tk('color-text-muted');
+  Chart.defaults.borderColor = tk('color-divider');
+  Chart.defaults.plugins.legend.labels.boxWidth = 10;
+  Chart.defaults.plugins.legend.labels.padding = 12;
+}
+let charts = {};
+
+function renderGreenProc(){
+  if (charts.gp) charts.gp.destroy();
+  charts.gp = new Chart(document.getElementById('greenProc'), {
+    type:'doughnut',
+    data:{
+      labels:['Green / EPEAT certified','Refurbished / Recycled-content','Conventional','Blacklist (single-use)'],
+      datasets:[{
+        data:[420,180,260,48],
+        backgroundColor:[tk('color-success'),tk('color-primary'),tk('color-text-faint'),tk('color-error')],
+        borderColor:tk('color-surface'),borderWidth:2
+      }]
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'right'}}}
+  });
+}
+
+function renderBlacklist(){
+  if (charts.bl) charts.bl.destroy();
+  charts.bl = new Chart(document.getElementById('blacklist'), {
+    type:'bar',
+    data:{
+      labels:['Oct','Nov','Dec','Jan','Feb','Mar','Apr'],
+      datasets:[{
+        label:'Blacklist spend (¥K)',
+        data:[112,98,86,79,68,62,48],
+        backgroundColor:tk('color-error') + '88',
+        borderColor:tk('color-error'),borderWidth:1.5,
+        borderRadius:4
+      },{
+        label:'Target trajectory',
+        data:[100,90,80,72,64,56,48],
+        type:'line',
+        borderColor:tk('color-text-faint'),
+        borderDash:[4,4],borderWidth:1.5,
+        pointRadius:0,fill:false
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:tk('color-divider')}}},
+      plugins:{legend:{position:'top',align:'end'}}
+    }
+  });
+}
+
+function renderOpIntensity(){
+  if (charts.op) charts.op.destroy();
+  charts.op = new Chart(document.getElementById('opIntensity'), {
+    type:'bar',
+    data:{
+      labels:['Lab Eq.','Compute / GPU','Cleanroom','NMR / Imaging','UTM','Office'],
+      datasets:[{
+        label:'Current load %',
+        data:[72,92,71,88,56,34],
+        backgroundColor:[tk('color-success'),tk('color-success'),tk('color-success'),tk('color-success'),tk('color-gold'),tk('color-warning')],
+        borderRadius:4
+      }]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      scales:{x:{beginAtZero:true,max:100,grid:{color:tk('color-divider')}},y:{grid:{display:false}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+function renderRulDist(){
+  if (charts.rul) charts.rul.destroy();
+  charts.rul = new Chart(document.getElementById('rulDist'), {
+    type:'bar',
+    data:{
+      labels:['<3 mo','3–6','6–12','12–24','24+'],
+      datasets:[{
+        label:'Assets',
+        data:[7,12,28,45,60],
+        backgroundColor:[tk('color-error'),tk('color-warning'),tk('color-gold'),tk('color-primary'),tk('color-success')],
+        borderRadius:6
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:tk('color-divider')}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+function renderAllCharts(){applyChartDefaults();renderGreenProc();renderBlacklist();renderOpIntensity();renderRulDist();}
+renderAllCharts();
+
+// ── STAGE 1 · Procurement table ──────────────────────────────────────
+const procRows = [
+  {asset:'NMR 600 MHz · Bruker',  supplier:'Bruker',     takeback:'yes',refurb:'yes',mod:'High',  ri:8.5,term:'5 yr', status:'active'},
+  {asset:'GPU node · 8×H100',     supplier:'NVIDIA OEM', takeback:'yes',refurb:'yes',mod:'Modular',ri:9.0,term:'4 yr', status:'active'},
+  {asset:'HPLC system',           supplier:'Agilent',    takeback:'yes',refurb:'no', mod:'Med',   ri:7.0,term:'5 yr', status:'active'},
+  {asset:'Confocal microscope',   supplier:'Zeiss',      takeback:'yes',refurb:'yes',mod:'High',  ri:8.0,term:'6 yr', status:'active'},
+  {asset:'3D printer · industrial',supplier:'Stratasys', takeback:'no', refurb:'yes',mod:'Med',   ri:6.5,term:'4 yr', status:'pending'},
+  {asset:'Cleanroom HVAC unit',   supplier:'Trane',      takeback:'yes',refurb:'no', mod:'Low',   ri:4.5,term:'10 yr',status:'scheduled'},
+  {asset:'X-ray diffractometer',  supplier:'Rigaku',     takeback:'yes',refurb:'yes',mod:'Med',   ri:7.5,term:'8 yr', status:'active'},
+];
+const procTbody = document.getElementById('procTbody');
+procRows.forEach(r=>{
+  const tr = document.createElement('tr');
+  const yes = `<i data-lucide="check" style="width:14px;height:14px;color:var(--color-success)"></i>`;
+  const no = `<i data-lucide="x" style="width:14px;height:14px;color:var(--color-text-faint)"></i>`;
+  const riColor = r.ri >= 7.5 ? 'var(--color-success)' : r.ri >= 6 ? 'var(--color-gold)' : 'var(--color-warning)';
+  tr.innerHTML = `
+    <td style="font-weight:500">${r.asset}</td>
+    <td>${r.supplier}</td>
+    <td>${r.takeback==='yes'?yes:no}</td>
+    <td>${r.refurb==='yes'?yes:no}</td>
+    <td><span class="tag-chip">${r.mod}</span></td>
+    <td style="text-align:right;font-weight:700;color:${riColor}">${r.ri.toFixed(1)}</td>
+    <td>${r.term}</td>
+    <td><span class="status-pill ${r.status}">${r.status[0].toUpperCase()+r.status.slice(1)}</span></td>`;
+  procTbody.appendChild(tr);
+});
+
+// ── STAGE 2 · Re-matching cards ───────────────────────────────────────
+const matches = [
+  {title:'GPU Cluster · 4×A100',   sub:'Idle 31% → routed', from:'CS Dept',           fromLab:'Old NLP project (closed)', to:'Mech Eng AI Group',   toLab:'Robotics (active)', iso:'A.3.3 · A.6.1', avoided:'¥1.2M'},
+  {title:'Confocal Microscope',     sub:'Weekend slots opened', from:'Bio-imaging Core',  fromLab:'Cell Biology',             to:'Chemistry Lab',       toLab:'Polymer Group',     iso:'A.2.2 · B.3.1', avoided:'¥780K'},
+  {title:'Cleanroom · 40 m²',       sub:'Off-peak alloc',  from:'Nano Centre',       fromLab:'MEMS Group',                to:'Photonics Group',     toLab:'Quantum Optics',    iso:'A.3.3 · B.2.1', avoided:'¥1.5M'},
+  {title:'NMR 400 MHz',             sub:'Underused → 88% load', from:'Chemistry Core',     fromLab:'Org Chem',                  to:'Materials Lab',       toLab:'Soft Matter',       iso:'A.6.1',         avoided:'¥620K'}
+];
+const mg = document.getElementById('matchGrid');
+matches.forEach(m=>{
+  const card = document.createElement('div');
+  card.className='match-card';
+  card.innerHTML = `
+    <div class="match-header">
+      <div><div class="match-title">${m.title}</div><div class="match-sub">${m.sub}</div></div>
+      <span class="status-pill active">Re-matched</span>
+    </div>
+    <div class="match-arrow">
+      <div class="match-from">From · <span>${m.from}</span><br><span class="muted" style="font-weight:400">${m.fromLab}</span></div>
+      <i class="match-arrow-icon" data-lucide="arrow-right"></i>
+      <div class="match-to" style="margin-left:auto;text-align:right">To · <span>${m.to}</span><br><span class="muted" style="font-weight:400">${m.toLab}</span></div>
+    </div>
+    <div class="match-divider"><span>ISO 59020 mapping</span></div>
+    <div class="match-footer">
+      <div class="match-iso">Mapped · <span>${m.iso}</span></div>
+      <div style="font-size:var(--text-xs);color:var(--color-success);font-weight:600">CapEx avoided ${m.avoided}</div>
+    </div>`;
+  mg.appendChild(card);
+});
+
+// ── STAGE 2 · RUL Alerts table ────────────────────────────────────────
+const rulRows = [
+  {asset:'HPLC pump · Agilent 1260',  custodian:'Pharma Lab',     hours:18420, rul:1.5, trigger:'Pump seal wear > threshold',     action:'Spare parts delivery · Apr 18',  status:'alert'},
+  {asset:'Confocal laser unit',        custodian:'Bio-imaging',   hours:9650,  rul:2.2, trigger:'Laser power degradation',         action:'OEM service scheduled',           status:'alert'},
+  {asset:'GPU node · A100 · slot 3',   custodian:'CS Dept',        hours:11200, rul:2.8, trigger:'Thermal cycle count anomaly',      action:'Preventive replacement Q3',      status:'alert'},
+  {asset:'NMR cryocooler',             custodian:'Chemistry Core', hours:24500, rul:5.4, trigger:'Helium boil-off rising',           action:'Fill scheduled · May 6',         status:'pending'},
+  {asset:'Mass spectrometer turbo',    custodian:'Analytical',     hours:7820,  rul:8.1, trigger:'Bearing vibration trend',          action:'Monitor',                        status:'scheduled'},
+  {asset:'Bioreactor stirrer · 10 L',  custodian:'Bio Eng',        hours:4290,  rul:14.2,trigger:'No anomalies',                    action:'Routine maintenance',            status:'scheduled'},
+];
+const rulTbody = document.getElementById('rulTbody');
+rulRows.forEach(r=>{
+  const tr = document.createElement('tr');
+  const rulColor = r.rul < 3 ? 'var(--color-error)' : r.rul < 6 ? 'var(--color-warning)' : 'var(--color-text)';
+  tr.innerHTML = `
+    <td style="font-weight:500">${r.asset}</td>
+    <td>${r.custodian}</td>
+    <td style="text-align:right">${r.hours.toLocaleString()}</td>
+    <td style="text-align:right;font-weight:700;color:${rulColor}">${r.rul.toFixed(1)}</td>
+    <td><span class="muted">${r.trigger}</span></td>
+    <td>${r.action}</td>
+    <td><span class="status-pill ${r.status}">${r.status[0].toUpperCase()+r.status.slice(1)}</span></td>`;
+  rulTbody.appendChild(tr);
+});
+
+// ── STAGE 3 · End-of-service queue ───────────────────────────────────
+const eosRows = [
+  {asset:'GPU cluster · A100 (gen-1)',custodian:'CS Dept · NLP',     end:'2026-04-30', route:'Refurbishment', recovery:'¥220K', iso:'A.2.2 / B.6.3', status:'active'},
+  {asset:'HPLC system · Agilent 1100',custodian:'Pharma Lab',        end:'2026-05-15', route:'Internal Reuse',recovery:'¥0 (transfer)', iso:'A.3.3',       status:'scheduled'},
+  {asset:'3D printer (gen-2)',         custodian:'Mech Eng',          end:'2026-04-22', route:'Value Recovery',recovery:'¥38K',  iso:'B.6.3',        status:'complete'},
+  {asset:'Spectrophotometer',          custodian:'Chemistry teaching',end:'2026-06-10', route:'Refurbishment', recovery:'¥85K',  iso:'A.2.2',        status:'pending'},
+  {asset:'Centrifuge · benchtop',      custodian:'Bio Eng',           end:'2026-05-04', route:'Internal Reuse',recovery:'¥0 (transfer)', iso:'A.3.3',  status:'active'},
+  {asset:'Mass spec analyser (legacy)',custodian:'Analytical',        end:'2026-07-01', route:'Material Recovery', recovery:'¥9K', iso:'A.3.4',       status:'scheduled'},
+  {asset:'Furnace · 1200 °C',          custodian:'Materials Lab',     end:'2026-05-28', route:'Refurbishment', recovery:'¥125K', iso:'A.2.2 / B.6.3', status:'pending'},
+];
+const eosTbody = document.getElementById('eosTbody');
+eosRows.forEach(r=>{
+  const tr = document.createElement('tr');
+  const routeColor = {
+    'Refurbishment':'var(--color-primary)',
+    'Internal Reuse':'var(--color-success)',
+    'Value Recovery':'var(--color-gold)',
+    'Material Recovery':'var(--color-orange)'
+  }[r.route] || 'var(--color-text-muted)';
+  tr.innerHTML = `
+    <td style="font-weight:500">${r.asset}</td>
+    <td>${r.custodian}</td>
+    <td>${r.end}</td>
+    <td><span style="font-weight:600;color:${routeColor}">${r.route}</span></td>
+    <td style="text-align:right;font-weight:600">${r.recovery}</td>
+    <td><span class="tag-chip" style="font-family:monospace;color:var(--color-primary)">${r.iso}</span></td>
+    <td><span class="status-pill ${r.status}">${r.status[0].toUpperCase()+r.status.slice(1)}</span></td>`;
+  eosTbody.appendChild(tr);
+});
+
+// ── LAB RENOVATION · charts ──────────────────────────────────────────
+function renderLabCharts(){
+  if (charts.labCond) charts.labCond.destroy();
+  charts.labCond = new Chart(document.getElementById('labCondition'), {
+    type:'doughnut',
+    data:{
+      labels:['Directly reusable','Reusable after minor repair','Material recovery only'],
+      datasets:[{
+        data:[142,61,44],
+        backgroundColor:[tk('color-primary'),tk('color-gold'),tk('color-warning')],
+        borderColor:tk('color-surface'),borderWidth:2
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,cutout:'62%',
+      plugins:{
+        legend:{position:'right'},
+        tooltip:{callbacks:{label:ctx=>{
+          const tot=ctx.dataset.data.reduce((a,b)=>a+b,0);
+          return ` ${ctx.label}: ${ctx.raw} (${Math.round(ctx.raw/tot*100)}%)`;
+        }}}
+      }
+    }
+  });
+
+  if (charts.labCat) charts.labCat.destroy();
+  charts.labCat = new Chart(document.getElementById('labCategory'), {
+    type:'bar',
+    data:{
+      labels:['Lab equipment','Furniture / storage','Structural','Decorative','Lighting / electrical','Plumbing / water'],
+      datasets:[
+        {label:'Directly reusable', data:[38,32,24,18,17,13], backgroundColor:tk('color-primary')},
+        {label:'Needs repair',       data:[12,15,11,9,7,7],   backgroundColor:tk('color-gold')},
+        {label:'Material only',      data:[8,7,12,7,6,4],     backgroundColor:tk('color-warning')},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      scales:{
+        x:{stacked:true,grid:{display:false}},
+        y:{stacked:true,beginAtZero:true,grid:{color:tk('color-divider')}}
+      },
+      plugins:{legend:{position:'bottom'}}
+    }
+  });
+}
+
+// ── LAB RENOVATION · funnel ─────────────────────────────────────────
+const labFunnelData = [
+  {label:'Inventoried (entered UDT asset domain)', count:247, pct:100, color:'color-primary'},
+  {label:'Asset Passport created',                 count:183, pct:74,  color:'color-success'},
+  {label:'Assessed as reusable',                   count:203, pct:82,  color:'color-blue'},
+  {label:'Added to renovation candidate pool',     count:162, pct:66,  color:'color-gold'},
+  {label:'Matched to renovation project',          count:96,  pct:39,  color:'color-orange'},
+];
+const labFunnelEl = document.getElementById('labFunnel');
+if (labFunnelEl) {
+  labFunnelData.forEach((f,i)=>{
+    if (i>0) {
+      const arrow = document.createElement('div');
+      arrow.className='funnel-arrow'; arrow.textContent='↓';
+      labFunnelEl.appendChild(arrow);
+    }
+    const row = document.createElement('div');
+    row.className='funnel-row';
+    row.innerHTML = `
+      <div class="funnel-label">${f.label}</div>
+      <div class="funnel-bar-wrap">
+        <div class="funnel-bar" style="width:${f.pct}%;background:var(--${f.color})">${f.pct}%</div>
+      </div>
+      <div class="funnel-count">${f.count}</div>`;
+    labFunnelEl.appendChild(row);
+  });
+}
+
+// ── LAB RENOVATION · asset table ────────────────────────────────────
+const labAssets = [
+  {id:'AP-2147', name:'Class II clean bench',          cat:'Lab equipment',   dept:'Life Sciences', status:'scheduled', label:'In CDE'},
+  {id:'AP-2148', name:'Modular cleanroom panels × 12', cat:'Structural',       dept:'Engineering',   status:'active',    label:'Matched'},
+  {id:'AP-2149', name:'Stainless lab bench',           cat:'Furniture / storage', dept:'Chemistry', status:'active',    label:'Ready'},
+  {id:'AP-2150', name:'FFU filter unit',               cat:'Cleanroom system', dept:'Materials',     status:'pending',   label:'Repair'},
+  {id:'AP-2151', name:'Mobile storage cabinet × 6',    cat:'Furniture / storage', dept:'Mech Eng',  status:'scheduled', label:'In CDE'},
+  {id:'AP-2152', name:'Cleanroom lighting × 8',        cat:'Lighting / electrical', dept:'Physics', status:'active',    label:'Ready'},
+];
+const labTbl = document.getElementById('labAssetTable');
+if (labTbl) {
+  labTbl.innerHTML = `<thead><tr>
+    <th>Passport ID</th><th>Asset</th><th>Category</th><th>Source dept.</th><th>Status</th>
+  </tr></thead>`;
+  const tb = document.createElement('tbody');
+  labAssets.forEach(a=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-family:monospace;color:var(--color-primary);font-weight:600">${a.id}</td>
+      <td style="font-weight:500">${a.name}</td>
+      <td class="muted">${a.cat}</td>
+      <td class="muted">${a.dept}</td>
+      <td><span class="status-pill ${a.status}">${a.label}</span></td>`;
+    tb.appendChild(tr);
+  });
+  labTbl.appendChild(tb);
+}
+
+// ── LAB RENOVATION · timeline ───────────────────────────────────────
+const labRenovations = [
+  {title:'Engineering Block B · 3F lab refit',
+   detail:'Needs: cleanroom panels × 20, lab benches × 4, storage × 8 · materials on site, installing',
+   date:'May 2026', type:'active', status:'installing', label:'Installing'},
+  {title:'Life Sciences L2 · Biosafety upgrade',
+   detail:'Needs: Class II benches × 2, FFU × 4, sealed doors × 2 · materials shipped, in delivery',
+   date:'Jun 2026', type:'upcoming', status:'delivering', label:'Delivering'},
+  {title:'Library annex · Maker Space refit',
+   detail:'Needs: mobile workbenches × 12, lighting · warehouse matched, awaiting dispatch',
+   date:'Jul 2026', type:'upcoming', status:'matched', label:'Matched'},
+  {title:'Materials Sciences · lab expansion',
+   detail:'Needs: cleanroom panels, plumbing materials · UDT scanning demand, awaiting match',
+   date:'Q3 2026', type:'planned', status:'confirming', label:'Confirming'},
+];
+const labTl = document.getElementById('labTimeline');
+if (labTl) {
+  labRenovations.forEach(r=>{
+    const row = document.createElement('div');
+    row.className='timeline-row';
+    row.innerHTML = `
+      <div class="timeline-dot ${r.type}"></div>
+      <div class="timeline-content">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+          <div class="timeline-title">${r.title}</div>
+          <span class="tl-status ${r.status}">${r.label}</span>
+        </div>
+        <div class="timeline-detail">${r.detail}</div>
+        <div class="timeline-tag">${r.date}</div>
+      </div>`;
+    labTl.appendChild(row);
+  });
+}
+
+// ── LAB RENOVATION · match grid ─────────────────────────────────────
+const labMatches = [
+  {asset:'Modular cleanroom panels × 12', id:'AP-2148', from:'Engineering / Warehouse',
+   target:'Eng Block B 3F refit · direct reuse', kind:'AaaS in-use transfer',
+   saving:'Net value saved ¥42,000', iso:'A.2.2 · A.3.3', confirmed:true},
+  {asset:'Class II clean bench', id:'AP-2147', from:'Life Sciences',
+   target:'Life Sci L2 upgrade · cross-dept', kind:'AaaS internal matching',
+   saving:'Net value saved ¥85,000', iso:'A.3.3 · B.3.1', confirmed:true},
+  {asset:'FFU filter unit', id:'AP-2150', from:'Materials',
+   target:'Repair-and-redeploy · awaiting next call', kind:'AaaS repair-and-redeploy',
+   saving:'Potential procurement avoided ¥26,000', iso:'B.3.1 · A.3.3', confirmed:false},
+  {asset:'Legacy bench tops &amp; metal frame', id:'—', from:'Chemistry',
+   target:'Material recovery · compliant outflow', kind:'AaaS end-of-life routing',
+   saving:'Residual recovered ¥9,500', iso:'A.3.4 · Outflow', confirmed:false},
+];
+const labMg = document.getElementById('labMatchGrid');
+if (labMg) {
+  labMatches.forEach(m=>{
+    const card = document.createElement('div');
+    card.className='match-card';
+    card.innerHTML = `
+      <div class="match-header">
+        <div>
+          <div class="match-title">${m.asset}</div>
+          <div class="match-sub">${m.id !== '—' ? m.id + ' · ' : ''}from <span style="color:var(--color-text);font-weight:500">${m.from}</span></div>
+        </div>
+        <span class="status-pill ${m.confirmed?'active':'pending'}">${m.confirmed?'Confirmed':'Pending'}</span>
+      </div>
+      <div class="match-arrow">
+        <i class="match-arrow-icon" data-lucide="arrow-right"></i>
+        <div style="flex:1">
+          <div class="match-from"><span>${m.target}</span></div>
+          <div style="font-size:10px;color:var(--color-text-faint);margin-top:2px">${m.kind}</div>
+        </div>
+      </div>
+      <div class="match-divider"><span>ISO 59020 mapping</span></div>
+      <div class="match-footer">
+        <div class="match-iso">Mapped · <span>${m.iso}</span></div>
+        <div style="font-size:var(--text-xs);color:var(--color-success);font-weight:600">${m.saving}</div>
+      </div>`;
+    labMg.appendChild(card);
+  });
+}
+
+// ── LAB RENOVATION · ISO grid ───────────────────────────────────────
+const labIsos = [
+  {code:'A.2.1', name:'Virgin resource inflow ratio',  value:'26%',         target:'< 20% (Y2)',  pct:47, cls:'p1'},
+  {code:'A.2.2', name:'Reused content inflow',          value:'38%',         target:'≥ 50% (Y2)',  pct:76, cls:'p2'},
+  {code:'A.2.3', name:'Recycled content inflow',        value:'14%',         target:'≥ 20% (Y2)',  pct:70, cls:'p3'},
+  {code:'A.3.3', name:'Actual reuse outflow',           value:'61%',         target:'≥ 70% (Y2)',  pct:87, cls:'p2'},
+  {code:'A.3.4', name:'Actual recycling outflow',       value:'23%',         target:'≥ 30% (Y2)',  pct:77, cls:'p4'},
+  {code:'B.2.1', name:'Circular procurement coverage',  value:'42%',         target:'≥ 50% (Y2)',  pct:84, cls:'p1'},
+  {code:'B.3.1', name:'Asset circularity records',      value:'74%',         target:'≥ 90% (Y2)',  pct:82, cls:'p2'},
+  {code:'B.6.3', name:'Net value added (saved)',        value:'¥138 K',      target:'avoided procurement', pct:92, cls:'p3'},
+];
+const labIg = document.getElementById('labIsoGrid');
+if (labIg) {
+  labIsos.forEach(iso=>{
+    const card = document.createElement('div');
+    card.className='iso-card';
+    card.innerHTML = `
+      <div class="iso-code">${iso.code}</div>
+      <div class="iso-name">${iso.name}</div>
+      <div class="iso-value">${iso.value}</div>
+      <div class="iso-progress-wrap"><div class="iso-progress ${iso.cls}" style="width:${iso.pct}%"></div></div>
+      <div class="iso-target">${iso.target}</div>`;
+    labIg.appendChild(card);
+  });
+}
+
+renderLabCharts();
+
+// ════════════════════════════════════════════════════════════════════
+// ENERGY & WATER PAGE
+// ════════════════════════════════════════════════════════════════════
+
+// Energy categories (% of total electricity, with key levers)
+const energyCats = [
+  {name:'Lab equipment',         pct:28, color:'color-orange',  levers:'Cooling load · standby · night low-load opt.'},
+  {name:'HVAC & ventilation',    pct:18, color:'color-warning', levers:'Zone control · pre-cool/heat · occupancy linkage'},
+  {name:'Datacenter / Compute',  pct:14, color:'color-error',   levers:'PUE · cooling · server / storage load'},
+  {name:'Dormitory life',        pct:14, color:'color-blue',    levers:'Hot water · lighting · peak shaving'},
+  {name:'Teaching',              pct:12, color:'color-primary', levers:'Schedule + occupancy · auto-shut empty rooms'},
+  {name:'Office',                pct: 8, color:'color-success', levers:'Lighting · HVAC · printers · off-hours'},
+  {name:'Campus operations',     pct: 6, color:'color-gold',    levers:'EV chargers · streetlights · pumps · lifts'},
+];
+const ec = document.getElementById('energyCats');
+if (ec) energyCats.forEach(c => {
+  const row = document.createElement('div');
+  row.className = 'cat-row';
+  row.innerHTML = `
+    <div>
+      <div class="cat-name">${c.name}</div>
+      <div class="cat-levers">${c.levers}</div>
+    </div>
+    <div class="cat-bar-wrap"><div class="cat-bar" style="width:${c.pct*3}%;background:var(--${c.color})"></div></div>
+    <div class="cat-pct">${c.pct}%</div>`;
+  ec.appendChild(row);
+});
+
+// Water — Usage layer
+const waterUsage = [
+  {name:'Dormitory life', pct:38, color:'color-blue',    levers:'Showers · hot water · leakage · peaks'},
+  {name:'Lab process',    pct:22, color:'color-primary', levers:'Cleaning · purification · cooling'},
+  {name:'Irrigation / landscape', pct:18, color:'color-success', levers:'Soil-linked · rain · grey-water priority'},
+  {name:'Office',         pct:14, color:'color-gold',    levers:'Pantries · restrooms · public areas'},
+  {name:'Teaching',       pct: 8, color:'color-warning', levers:'Low-flow fittings · time-of-use'},
+];
+const wu = document.getElementById('waterUsage');
+if (wu) waterUsage.forEach(c => {
+  const row = document.createElement('div');
+  row.className = 'cat-row';
+  row.style.gridTemplateColumns = '1fr auto';
+  row.innerHTML = `
+    <div>
+      <div class="cat-name">${c.name}</div>
+      <div class="cat-bar-wrap" style="margin-top:4px"><div class="cat-bar" style="width:${c.pct*2.6}%;background:var(--${c.color})"></div></div>
+    </div>
+    <div class="cat-pct">${c.pct}%</div>`;
+  wu.appendChild(row);
+});
+
+// Water — Source layer (with replacement priority indication)
+const waterSource = [
+  {name:'Municipal',  pct:62, color:'color-text-faint', tag:'baseline'},
+  {name:'Rainwater',  pct:18, color:'color-blue',       tag:'priority replacement'},
+  {name:'Grey-water', pct:20, color:'color-primary',    tag:'reuse to non-research'},
+];
+const ws = document.getElementById('waterSource');
+if (ws) waterSource.forEach(c => {
+  const row = document.createElement('div');
+  row.className = 'cat-row';
+  row.style.gridTemplateColumns = '1fr auto';
+  row.innerHTML = `
+    <div>
+      <div class="cat-name">${c.name}</div>
+      <div class="cat-levers" style="font-size:10px">${c.tag}</div>
+      <div class="cat-bar-wrap" style="margin-top:4px"><div class="cat-bar" style="width:${c.pct*1.4}%;background:var(--${c.color})"></div></div>
+    </div>
+    <div class="cat-pct">${c.pct}%</div>`;
+  ws.appendChild(row);
+});
+
+// E&W ISO indicators
+const ewIsos = [
+  {code:'A.4.2', name:'Renewable energy share',        value:'32%',         target:'≥ 40% (Y2)',     pct:80, cls:'p2'},
+  {code:'B.4.3', name:'Energy intensity (kWh/m²/yr)',  value:'68.4',        target:'≤ 60 (Y2)',      pct:88, cls:'p3'},
+  {code:'A.5.2', name:'Circular water inflow ratio',   value:'38%',         target:'≥ 45% (Y2)',     pct:84, cls:'p1'},
+  {code:'A.5.4', name:'On-site water reuse rate',      value:'24%',         target:'≥ 30% (Y2)',     pct:80, cls:'p2'},
+  {code:'B.6.3', name:'Net value added (E + W saved)', value:'¥87.7K / yr', target:'circular value retention', pct:92, cls:'p3'},
+];
+const ewIg = document.getElementById('ewIsoGrid');
+if (ewIg) ewIsos.forEach(iso => {
+  const card = document.createElement('div');
+  card.className = 'iso-card';
+  card.innerHTML = `
+    <div class="iso-code">${iso.code}</div>
+    <div class="iso-name">${iso.name}</div>
+    <div class="iso-value">${iso.value}</div>
+    <div class="iso-progress-wrap"><div class="iso-progress ${iso.cls}" style="width:${iso.pct}%"></div></div>
+    <div class="iso-target">${iso.target}</div>`;
+  ewIg.appendChild(card);
+});
+
+// ════════════════════════════════════════════════════════════════════
+// WAREHOUSE PAGE
+// ════════════════════════════════════════════════════════════════════
+const ledgerData = [
+  // Lab Equipment
+  {id:'AP-12047',name:'HPLC system · Agilent 1260',cat:'lab',catLabel:'Lab Eq.',mat:['Stainless 304','Electronic'],lc:'active',maint:7,ri:8.2,from:'Materials Lab',to:'Pharma Lab',avail:'now',availLbl:'Now',status:'matched',statusLbl:'Matched'},
+  {id:'AP-12048',name:'Confocal microscope · Zeiss LSM',cat:'lab',catLabel:'Lab Eq.',mat:['Optical','Aluminum'],lc:'active',maint:4,ri:9.0,from:'Bio-imaging Core',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  {id:'AP-12049',name:'NMR 600 MHz · Bruker',cat:'lab',catLabel:'Lab Eq.',mat:['Cryogenic','Cu coil'],lc:'active',maint:12,ri:7.5,from:'Chemistry Core',to:'Materials Lab',avail:'reserved',availLbl:'Reserved · 08-30',status:'matched',statusLbl:'Reserved'},
+  {id:'AP-12050',name:'Class II clean bench',cat:'lab',catLabel:'Lab Eq.',mat:['Stainless 304','HEPA H14'],lc:'idle',maint:2,ri:7.8,from:'Life Sciences',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  {id:'AP-12051',name:'Mass spectrometer · turbo pump',cat:'lab',catLabel:'Lab Eq.',mat:['Stainless 304','Electronic'],lc:'repair',maint:18,ri:6.4,from:'Analytical Core',to:'Awaiting refurb',avail:'future',availLbl:'2026-06-15',status:'pending',statusLbl:'Repair'},
+  // IT & Compute
+  {id:'AP-12120',name:'GPU node · 8×A100',cat:'it',catLabel:'IT',mat:['FR4','Aluminum','Copper'],lc:'active',maint:3,ri:8.5,from:'CS Dept',to:'Mech Eng AI Group',avail:'now',availLbl:'Now',status:'matched',statusLbl:'Active'},
+  {id:'AP-12121',name:'Server rack · 42U',cat:'it',catLabel:'IT',mat:['Steel','FR4'],lc:'active',maint:1,ri:9.0,from:'Datacenter ops',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  {id:'AP-12122',name:'Switch · 48-port 10GbE',cat:'it',catLabel:'IT',mat:['FR4','Plastic'],lc:'idle',maint:0,ri:7.0,from:'IT operations',to:'Photonics Group',avail:'future',availLbl:'2026-05-15',status:'scheduled',statusLbl:'Scheduled'},
+  // Furniture & Storage
+  {id:'AP-12200',name:'Mobile lab cabinet × 6',cat:'fur',catLabel:'Furn.',mat:['Steel','HPL'],lc:'idle',maint:0,ri:8.5,from:'Mech Eng',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  {id:'AP-12201',name:'Stainless lab bench',cat:'fur',catLabel:'Furn.',mat:['Stainless 304','Wood'],lc:'active',maint:1,ri:9.0,from:'Chemistry',to:'Eng Block B 3F',avail:'now',availLbl:'Now',status:'matched',statusLbl:'Matched'},
+  {id:'AP-12202',name:'Office chair · ergo × 12',cat:'fur',catLabel:'Furn.',mat:['Polypropylene','Steel'],lc:'idle',maint:0,ri:6.0,from:'Admin office',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  // Structural / Cleanroom
+  {id:'AP-12300',name:'Modular cleanroom panel × 12',cat:'struct',catLabel:'Struct.',mat:['Aluminum','HPL'],lc:'idle',maint:0,ri:8.0,from:'Engineering',to:'Eng Block B 3F',avail:'now',availLbl:'Now',status:'matched',statusLbl:'Matched'},
+  {id:'AP-12301',name:'Cleanroom partition · 8 m',cat:'struct',catLabel:'Struct.',mat:['Aluminum','Glass'],lc:'idle',maint:0,ri:7.5,from:'Nano Centre',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  {id:'AP-12302',name:'Sealed door · airlock',cat:'struct',catLabel:'Struct.',mat:['Steel','Rubber'],lc:'idle',maint:1,ri:7.0,from:'Life Sciences',to:'Life Sci L2',avail:'reserved',availLbl:'Reserved · 06-10',status:'scheduled',statusLbl:'Reserved'},
+  {id:'AP-12303',name:'Raised floor · 200 m²',cat:'struct',catLabel:'Struct.',mat:['Steel','HPL'],lc:'idle',maint:0,ri:6.5,from:'Datacenter ops',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  // HVAC
+  {id:'AP-12400',name:'AHU · 12,000 m³/h',cat:'hvac',catLabel:'HVAC',mat:['Steel','Cu coil'],lc:'active',maint:5,ri:7.5,from:'Building services',to:'Available pool',avail:'future',availLbl:'2026-07-01',status:'pending',statusLbl:'Refurb'},
+  {id:'AP-12401',name:'FFU filter unit',cat:'hvac',catLabel:'HVAC',mat:['HEPA H14','Aluminum'],lc:'repair',maint:3,ri:7.8,from:'Materials Lab',to:'Awaiting repair',avail:'future',availLbl:'2026-05-22',status:'pending',statusLbl:'Repair'},
+  // Lighting & Electrical
+  {id:'AP-12500',name:'LED panel × 24',cat:'light',catLabel:'Light.',mat:['Aluminum','Polycarbonate'],lc:'idle',maint:0,ri:6.0,from:'Physics',to:'Maker Space',avail:'now',availLbl:'Now',status:'matched',statusLbl:'Matched'},
+  {id:'AP-12501',name:'Distribution panel · 200A',cat:'light',catLabel:'Elec.',mat:['Steel','Copper'],lc:'idle',maint:1,ri:7.0,from:'Engineering',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  // Plumbing & Water
+  {id:'AP-12600',name:'Lab sink · acid-resistant',cat:'water',catLabel:'Water',mat:['Polypropylene','Steel'],lc:'idle',maint:0,ri:6.5,from:'Chemistry',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  {id:'AP-12601',name:'PVC piping · 40 m',cat:'water',catLabel:'Water',mat:['PVC'],lc:'eos',maint:0,ri:3.0,from:'Demolition',to:'Material recovery',avail:'now',availLbl:'Now',status:'pending',statusLbl:'EoS'},
+  // Renovation Consumables
+  {id:'AP-12700',name:'Sealant · structural × 48',cat:'consum',catLabel:'Consum.',mat:['Silicone'],lc:'idle',maint:0,ri:5.0,from:'Procurement',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+  {id:'AP-12701',name:'Acoustic insulation · 60 m²',cat:'consum',catLabel:'Consum.',mat:['Rockwool'],lc:'idle',maint:0,ri:5.5,from:'Demolition',to:'Available pool',avail:'now',availLbl:'Now',status:'active',statusLbl:'In CDE'},
+];
+
+function renderLedger(filter = {cat:'all', avail:'all', q:''}) {
+  const tb = document.querySelector('#ledgerTable tbody');
+  if (!tb) return;
+  tb.innerHTML = '';
+  const q = filter.q.toLowerCase();
+  const rows = ledgerData.filter(r => {
+    if (filter.cat !== 'all' && r.cat !== filter.cat) return false;
+    if (filter.avail !== 'all' && r.avail !== filter.avail) return false;
+    if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.from.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    const riColor = r.ri >= 7.5 ? 'var(--color-success)' : r.ri >= 6 ? 'var(--color-gold)' : 'var(--color-warning)';
+    tr.innerHTML = `
+      <td style="font-family:monospace;color:var(--color-primary);font-weight:700">${r.id}</td>
+      <td style="font-weight:500">${r.name}</td>
+      <td><span class="cat-tag ${r.cat}">${r.catLabel}</span></td>
+      <td>${r.mat.map(m=>`<span class="mat-chip">${m}</span>`).join('')}</td>
+      <td><span class="lc-pill ${r.lc}">${r.lc.toUpperCase()}</span></td>
+      <td><div class="health-cell">
+        <span class="muted" style="font-size:10px">${r.maint}× maint</span>
+        <span class="ri-badge" style="color:#fff;background:${riColor}">${r.ri.toFixed(1)}</span>
+      </div></td>
+      <td><div class="from-to"><span class="from">${r.from}</span><span class="to">→ ${r.to}</span></div></td>
+      <td><span class="avail ${r.avail}">${r.availLbl}</span></td>
+      <td><span class="status-pill ${r.status}">${r.statusLbl}</span></td>`;
+    tb.appendChild(tr);
+  });
+
+  const cnt = document.getElementById('ledgerCount');
+  if (cnt) cnt.textContent = `${rows.length} of 692 shown`;
+}
+
+// Filter wiring
+let activeFilter = {cat:'all', avail:'all', q:''};
+document.querySelectorAll('.fchip[data-filter]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const filter = chip.dataset.filter;
+    document.querySelectorAll(`.fchip[data-filter="${filter}"]`).forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    activeFilter[filter] = chip.dataset.val;
+    renderLedger(activeFilter);
+  });
+});
+const ledgerSearchEl = document.getElementById('ledgerSearch');
+if (ledgerSearchEl) ledgerSearchEl.addEventListener('input', e => {
+  activeFilter.q = e.target.value;
+  renderLedger(activeFilter);
+});
+renderLedger();
+
+// Warehouse charts
+function renderWhCharts(){
+  if (charts.whRouting) charts.whRouting.destroy();
+  charts.whRouting = new Chart(document.getElementById('whRouting'), {
+    type:'doughnut',
+    data:{
+      labels:['Direct Reuse','Cross-school AaaS','Refurbish','Value Recovery','Material Recovery'],
+      datasets:[{
+        data:[248,156,142,86,60],
+        backgroundColor:[tk('color-success'),tk('color-primary'),tk('color-blue'),tk('color-gold'),tk('color-orange')],
+        borderColor:tk('color-surface'),borderWidth:2
+      }]
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'right'}}}
+  });
+
+  if (charts.whTimeline) charts.whTimeline.destroy();
+  charts.whTimeline = new Chart(document.getElementById('whTimeline'), {
+    type:'bar',
+    data:{
+      labels:['Now','This week','This month','Next month','Q3 2026','Reserved'],
+      datasets:[{
+        label:'Assets',
+        data:[248,86,124,108,76,50],
+        backgroundColor:[tk('color-success'),tk('color-success'),tk('color-gold'),tk('color-warning'),tk('color-blue'),tk('color-error')],
+        borderRadius:4
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:tk('color-divider')}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+renderWhCharts();
+
+// ════════════════════════════════════════════════════════════════════
+// CREATE ASSET PASSPORT · DRAWER
+// ════════════════════════════════════════════════════════════════════
+let nextPassportSeq = 12693;
+const drawer = document.getElementById('drawerCreate');
+const drawerBackdrop = document.getElementById('drawerBackdrop');
+
+function openDrawer(){
+  document.getElementById('newPassportId').textContent = 'AP-' + nextPassportSeq;
+  drawer.classList.add('open');
+  drawerBackdrop.classList.add('open');
+}
+function closeDrawer(){
+  drawer.classList.remove('open');
+  drawerBackdrop.classList.remove('open');
+}
+
+const btnCreate = document.getElementById('btnCreate');
+if (btnCreate) btnCreate.addEventListener('click', openDrawer);
+const btnImport = document.getElementById('btnImport');
+if (btnImport) btnImport.addEventListener('click', () => showToast('Bulk import modal — upload CSV / XLSX (demo)'));
+const drawerClose = document.getElementById('drawerClose');
+if (drawerClose) drawerClose.addEventListener('click', closeDrawer);
+const drawerCancel = document.getElementById('drawerCancel');
+if (drawerCancel) drawerCancel.addEventListener('click', closeDrawer);
+if (drawerBackdrop) drawerBackdrop.addEventListener('click', closeDrawer);
+
+const drawerCommit = document.getElementById('drawerCommit');
+if (drawerCommit) drawerCommit.addEventListener('click', () => {
+  const id = 'AP-' + nextPassportSeq;
+  nextPassportSeq++;
+  closeDrawer();
+  showToast(`✓ ${id} committed to UDT CDE`);
+  // Insert a fresh row at top of ledger as visual feedback
+  ledgerData.unshift({
+    id, name:'(new asset · pending detail)', cat:'lab',catLabel:'Lab Eq.',
+    mat:['Stainless 304'], lc:'active', maint:0, ri:7.0,
+    from:'Just-created', to:'Available pool', avail:'now', availLbl:'Now',
+    status:'active', statusLbl:'In CDE'
+  });
+  renderLedger(activeFilter);
+  // Highlight new row
+  setTimeout(() => {
+    const firstTr = document.querySelector('#ledgerTable tbody tr');
+    if (firstTr) firstTr.classList.add('new-row');
+  }, 50);
+});
+
+// Repair index slider live update
+const riSlider = document.getElementById('riSlider');
+const riVal = document.getElementById('riVal');
+if (riSlider) riSlider.addEventListener('input', e => { riVal.textContent = parseFloat(e.target.value).toFixed(1); });
+
+// Availability date toggle
+const availSelect = document.getElementById('availSelect');
+const availDate = document.getElementById('availDate');
+if (availSelect) availSelect.addEventListener('change', e => { availDate.disabled = e.target.value === 'now'; });
+
+// Material tag picker
+document.querySelectorAll('.tag-pick').forEach(t => {
+  t.addEventListener('click', () => t.classList.toggle('off'));
+});
+
+// Toast
+function showToast(msg){
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// ISO 59020 KPI MATRIX
+// ════════════════════════════════════════════════════════════════════
+const isoMatrix = [
+  {code:'A.2.2', name:'Reused inflow ratio',
+   formula:'<code>Σ reused inflow value / Σ total inflow value × 100%</code>',
+   lab:{val:'38%',cls:'lab',sub:'reused content of new-lab inflow'},
+   aaas:{val:'28%',cls:'aaas',sub:'refurbished asset onboarding'},
+   ew:null},
+  {code:'A.2.3', name:'Recycled inflow ratio',
+   formula:'<code>Σ recycled-content inflow / Σ total inflow × 100%</code>',
+   lab:{val:'14%',cls:'lab'},
+   aaas:{val:'22%',cls:'aaas'},
+   ew:null},
+  {code:'A.3.3', name:'Actual reuse outflow',
+   formula:'<code>Σ actually reused outflow / Σ total outflow × 100%</code>',
+   lab:{val:'61%',cls:'lab',sub:'high-value equipment redeployed'},
+   aaas:{val:'41%',cls:'aaas',sub:'EoS routed to internal reuse'},
+   ew:null},
+  {code:'A.3.4', name:'Actual recycling outflow',
+   formula:'<code>Σ recycled outflow / Σ total outflow × 100%</code>',
+   lab:{val:'23%',cls:'lab'},
+   aaas:{val:'12%',cls:'aaas'},
+   ew:null},
+  {code:'A.4.2', name:'Renewable energy share',
+   formula:'<code>(PV + waste-heat recovery) / total consumption × 100%</code>',
+   lab:null, aaas:null,
+   ew:{val:'32%',cls:'ew',sub:'PV self-consumption + heat recovery'}},
+  {code:'A.5.2', name:'Circular water inflow ratio',
+   formula:'<code>(rain + grey-water) / total water inflow × 100%</code>',
+   lab:null, aaas:null,
+   ew:{val:'38%',cls:'ew',sub:'24 m³ municipal offset / month'}},
+  {code:'A.5.4', name:'On-site water reuse rate',
+   formula:'<code>grey-water reused / total water consumption × 100%</code>',
+   lab:null, aaas:null,
+   ew:{val:'24%',cls:'ew',sub:'irrigation + landscape + flush'}},
+  {code:'A.6.1', name:'Use intensity',
+   formula:'<code>Σ operating hours / asset / year</code>',
+   lab:null,
+   aaas:{val:'1,456 h',cls:'aaas',sub:'31% idle assets re-routed'},
+   ew:null},
+  {code:'B.2.1', name:'Circular procurement coverage',
+   formula:'<code>circular procurement value / total procurement × 100%</code>',
+   lab:{val:'42%',cls:'lab'},
+   aaas:{val:'64%',cls:'aaas',sub:'green / take-back contracts'},
+   ew:null},
+  {code:'B.3.1', name:'Asset circularity records',
+   formula:'<code>assets with Asset Passport / total assets × 100%</code>',
+   lab:{val:'162',cls:'lab',sub:'Passports created (74% of inventory)'},
+   aaas:{val:'87%',cls:'aaas',sub:'AaaS pool coverage'},
+   ew:null},
+  {code:'B.4.2', name:'Energy / waste-heat recovery',
+   formula:'<code>recovered heat energy / total waste-heat × 100%</code>',
+   lab:null, aaas:null,
+   ew:{val:'28%',cls:'ew',sub:'data-centre to office heating'}},
+  {code:'B.4.3', name:'Energy intensity',
+   formula:'<code>total kWh / m² / year (lower is better)</code>',
+   lab:null,
+   aaas:{val:'11.4',cls:'aaas',sub:'kWh / service-hour'},
+   ew:{val:'−13.2 MWh',cls:'ew',sub:'monthly reduction · 73% to target'}},
+  {code:'B.6.3', name:'Net value retention',
+   formula:'<code>retained value (avoided procurement + EoS recovery)</code>',
+   lab:{val:'¥138 K',cls:'money',sub:'saved this cycle'},
+   aaas:{val:'¥3.85 M',cls:'money',sub:'avoided · YTD'},
+   ew:{val:'¥87.7 K',cls:'money',sub:'saved · annualised'}},
+];
+
+const isoBody = document.getElementById('isoMatrixBody');
+if (isoBody) isoMatrix.forEach(row => {
+  const tr = document.createElement('tr');
+  const cell = (data) => {
+    if (!data) return `<td><span class="empty">—</span></td>`;
+    return `<td>
+      <div class="val ${data.cls}">${data.val}</div>
+      ${data.sub ? `<div class="val-sub">${data.sub}</div>` : ''}
+    </td>`;
+  };
+  tr.innerHTML = `
+    <td class="indicator">
+      <div class="iso-code-row">
+        <span class="iso-code">${row.code}</span>
+        <span class="iso-name">${row.name}</span>
+      </div>
+      <div class="iso-formula">= ${row.formula}</div>
+    </td>
+    ${cell(row.lab)}${cell(row.aaas)}${cell(row.ew)}`;
+  isoBody.appendChild(tr);
+});
+
+// ── PAGE SWITCHER (sidebar nav) ────────────────────────────────────
+const navTargets = {
+  'Asset-as-a-Service': 'page-aaas',
+  'Lab Renovation':     'page-lab',
+  'Energy & Water':     'page-ew',
+  'Warehouse':          'page-warehouse',
+  'ISO 59020 KPIs':     'page-iso',
+};
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', () => {
+    const label = el.textContent.trim();
+    const target = navTargets[label];
+    if (!target) return;
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const page = document.getElementById(target);
+    if (page) page.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+// ── ISO 59020 INLINE PROGRESS LINES ──────────────────────────────────
+document.querySelectorAll('.iso-line').forEach(el=>{
+  const code = el.dataset.code, name = el.dataset.name;
+  const cur = parseFloat(el.dataset.cur), tgt = parseFloat(el.dataset.tgt);
+  const unit = el.dataset.unit, invert = el.dataset.invert === '1';
+  // For inverted indicators (lower is better), pct calc is inverse
+  let pct;
+  if (invert) {
+    pct = Math.min(100, (tgt / cur) * 100);
+  } else {
+    pct = Math.min(100, (cur / tgt) * 100);
+  }
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;margin-top:10px">
+      <div style="display:flex;align-items:baseline;gap:8px">
+        <span style="font-family:monospace;font-weight:700;font-size:11px;color:var(--color-primary)">${code}</span>
+        <span style="font-size:11px;color:var(--color-text-muted)">${name}</span>
+      </div>
+      <div style="font-size:11px;color:var(--color-text-faint)">
+        <span style="font-weight:700;color:var(--color-text);font-variant-numeric:tabular-nums">${cur}${unit}</span>
+        <span style="margin:0 4px">/</span>${tgt}${unit}
+      </div>
+    </div>
+    <div style="background:var(--color-surface-offset);border-radius:99px;height:5px;overflow:hidden">
+      <div style="width:${pct}%;height:100%;background:${pct>=85?'var(--color-success)':pct>=60?'var(--color-gold)':'var(--color-warning)'};border-radius:99px;transition:width 1.2s cubic-bezier(0.16,1,0.3,1)"></div>
+    </div>`;
+});
+
+lucide.createIcons();
+</script>
+</body>
+</html>
